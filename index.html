@@ -68,19 +68,36 @@
     @media print {
       body * { visibility: hidden; }
       #printArea, #printArea * { visibility: visible; }
-      #printArea { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; background: #fff; }
-      .no-print { display: none !important; }
+      /* Bootstrap's modal is position:fixed with overflow/max-height clipping on modal-content
+         and modal-body (modal-dialog-scrollable). That clips our content to one viewport and
+         produces a blank printout. Force these back to normal, unclipped, static flow for print. */
+      #printModal, #printModal .modal-dialog, #printModal .modal-content, #printModal .modal-body {
+        position: static !important;
+        display: block !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: #fff !important;
+        box-shadow: none !important;
+        transform: none !important;
+      }
+      #printArea { position: static; width: 100%; margin: 0; padding: 0; background: #fff; }
+      .no-print, .modal-header, .modal-footer, .modal-backdrop { display: none !important; }
       .page-break { page-break-after: always; break-after: page; }
       @page { size: A4 portrait; margin: 8mm 10mm; }
     }
-    .print-page { width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000; font-size: 13.5px; line-height: 1.35; padding: 10mm 12mm; box-sizing: border-box; }
-    .print-header-table { width: 100%; margin-bottom: 5px; }
+    .print-page { width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000; font-size: 13px; line-height: 1.3; padding: 9mm 11mm; box-sizing: border-box; }
+    .print-header-table { width: 100%; margin-bottom: 4px; }
     .print-title { font-size: 19px; font-weight: 700; text-align: center; margin-bottom: 2px; }
     .print-subtitle { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 1px; }
     .print-address { font-size: 12.5px; text-align: center; }
     .print-eng { font-size: 16px; font-weight: 800; text-align: center; color: #047857; letter-spacing: 0.5px; }
-    .green-banner { background: #dcfce7; border: 1.5px solid #16a34a; border-radius: 10px; padding: 6px 12px; margin: 8px 0; font-size: 13px; font-weight: 600; }
-    .section-head { background: #f1f5f9; border-left: 5px solid #16a34a; padding: 4px 8px; font-weight: 700; font-size: 14px; margin: 7px 0 5px 0; border-radius: 3px; }
+    .green-banner { background: #dcfce7; border: 1.5px solid #16a34a; border-radius: 10px; padding: 5px 10px; margin: 6px 0; font-size: 13px; font-weight: 600; }
+    .section-head { background: #f1f5f9; border-left: 5px solid #16a34a; padding: 3px 8px; font-weight: 700; font-size: 14px; margin: 5px 0 4px 0; border-radius: 3px; }
     .field-dot { border-bottom: 1px dotted #333; padding: 0 4px; font-weight: 600; display: inline-block; min-width: 50px; }
     .dot-line { border-bottom: 1px dotted #333; flex-grow: 1; min-height: 18px; margin: 0 4px; }
     .check-box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #333; border-radius: 50%; vertical-align: middle; margin-right: 4px; }
@@ -89,6 +106,9 @@
     .official-box { border: 1.5px solid #16a34a; border-radius: 8px; padding: 6px 10px; background: #f0fdf4; font-size: 12px; }
     .behavior-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     .behavior-table th, .behavior-table td { border: 1px solid #333; padding: 6px 8px; font-size: 12px; }
+    .pg-row { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 2px 0; }
+    .person-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1px 14px; margin-top: 3px; }
+    .person-grid > div { min-width: 0; }
   </style>
 </head>
 <body>
@@ -192,6 +212,13 @@
           <div class="col-md-4"><label class="form-label fw-bold required-label">เกรดเฉลี่ย (GPAX)</label><input type="text" id="gpax" class="form-control" required placeholder="0.00 หรือ ไม่มี -"></div>
           <div class="col-12"><label class="form-label fw-bold required-label">ระดับชั้นที่สมัคร</label>
             <select id="level" class="form-select" required></select></div>
+          <div class="col-md-5"><label class="form-label fw-bold required-label">โรคประจำตัว</label>
+            <select id="chronic_opt" class="form-select" required onchange="toggleChronic(this.value)">
+              <option value="" disabled selected>-- กรุณาเลือก --</option>
+              <option value="ไม่มี">ไม่มี</option><option value="มี">มี</option>
+            </select></div>
+          <div class="col-md-7" id="chronicDetailWrap" style="display:none;"><label class="form-label fw-bold required-label">ระบุโรคประจำตัว</label>
+            <input type="text" id="chronic_detail" class="form-control" placeholder="เช่น หอบหืด, ภูมิแพ้อาหาร ฯลฯ"></div>
         </div>
         <div class="bg-white p-3 rounded-4 mt-3 border">
           <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-geo-alt-fill me-1"></i>ที่อยู่ตามทะเบียนบ้าน</h6>
@@ -569,7 +596,10 @@ function showView(n) {
   $('.view-container').removeClass('active'); $('.navbar .nav-link').removeClass('active');
   $('#view-' + n).addClass('active'); $('#nav-' + (n === 'newsdetail' ? 'news' : n)).addClass('active');
   if ($('.navbar-collapse').hasClass('show')) $('.navbar-toggler').click();
-  if (n !== 'news' && n !== 'newsdetail') setUrl(BASE);
+  if (n !== 'news' && n !== 'newsdetail') {
+    setUrl(BASE);
+    document.title = CONFIG.year ? ('รับสมัครนักเรียนออนไลน์ ' + CONFIG.year) : 'รับสมัครนักเรียนออนไลน์';
+  }
   if (n === 'admin' && !$('#adContent').is(':visible')) {
     checkSavedLogin();
   }
@@ -731,6 +761,8 @@ function validateForm() {
   };
   chk('#fullName', 'ชื่อ-นามสกุลนักเรียน'); chk('#birthDate', 'วันเกิด');
   chk('#phone', 'เบอร์โทรนักเรียน (10 หลัก ขึ้นต้น 0)', phone); chk('#gpax', 'เกรดเฉลี่ย (GPAX)'); chk('#level', 'ระดับชั้นที่สมัคร');
+  chk('#chronic_opt', 'โรคประจำตัว');
+  if ($('#chronic_opt').val() === 'มี') chk('#chronic_detail', 'ระบุโรคประจำตัว');
   chk('#addr_house', 'บ้านเลขที่'); chk('#subdistrict', 'ตำบล'); chk('#district', 'อำเภอ'); chk('#province', 'จังหวัด');
   chk('#zipcode', 'รหัสไปรษณีย์ (5 หลัก)', v => /^\d{5}$/.test(v));
   chk('#prevSchool', 'ชื่อโรงเรียนเดิม'); chk('#prevSchoolDistrict', 'อำเภอโรงเรียนเดิม'); chk('#prevSchoolProvince', 'จังหวัดโรงเรียนเดิม');
@@ -770,6 +802,7 @@ $('#regForm').on('submit', async function (e) {
       gpax: $('#gpax').val().trim(), level: $('#level').val(), address: buildAddr(ADDR.student), studentPhotoData: photo,
       prevSchool: $('#prevSchool').val().trim(), prevSchoolDistrict: $('#prevSchoolDistrict').val().trim(), prevSchoolProvince: $('#prevSchoolProvince').val().trim(),
       parentsMarital: mar === 'อื่นๆ' ? 'อื่นๆ: ' + $('#parentsMaritalOther').val().trim() : mar,
+      chronicDisease: $('#chronic_opt').val() === 'มี' ? ('มี: ' + $('#chronic_detail').val().trim()) : 'ไม่มี',
       father: collectPerson('father'), mother: collectPerson('mother'), guardian: guardian,
       source: $('#source_opt').val() === 'อื่นๆ' ? 'อื่นๆ: ' + $('#source_other').val() : $('#source_opt').val(),
       recommender: $('#rec_opt').val() === 'มี' ? 'มี: ' + $('#rec_name').val() : 'ไม่มี'
@@ -1060,36 +1093,36 @@ async function openPrintForm(idx) {
 
       <div class="section-head"><i class="bi bi-person-fill me-1"></i>ข้อมูลนักเรียน</div>
       <div style="padding-left: 8px;">
-        <div class="d-flex flex-wrap gap-2 mb-1">
+        <div class="pg-row">
           <div>ข้าพเจ้า <span class="field-dot" style="min-width:200px;">${esc(d['Full Name'])}</span></div>
-          <div class="ms-auto">โรคประจำตัว <span class="field-dot" style="min-width:100px;">ไม่มี</span></div>
+          <div>โรคประจำตัว <span class="field-dot" style="min-width:100px;">${esc(d['Chronic Disease'] || 'ไม่มี')}</span></div>
         </div>
-        <div class="d-flex flex-wrap gap-2 mb-1">
+        <div class="pg-row">
           <div>เลขบัตรประจำตัวประชาชน <span class="field-dot fw-bold" style="letter-spacing:1px;">${esc(d['ID Card'])}</span></div>
           <div>เกิดวันที่ <span class="field-dot">${esc(b.d)}</span></div>
           <div>เดือน <span class="field-dot">${esc(b.m)}</span></div>
           <div>พ.ศ. <span class="field-dot">${esc(b.y)}</span></div>
           <div>อายุ <span class="field-dot">${esc(age || '-')}</span> ปี</div>
         </div>
-        <div class="mb-1">
-          ที่อยู่ตามทะเบียนบ้าน: <span class="field-dot" style="min-width: 90%;">${esc(d['Address'] || '-')}</span>
-          &nbsp; โทร <span class="field-dot">${esc(d['Phone'] || '-')}</span>
+        <div class="pg-row">
+          <div style="flex-basis:100%;">ที่อยู่ตามทะเบียนบ้าน: <span class="field-dot" style="min-width: 90%;">${esc(d['Address'] || '-')}</span></div>
+          <div>โทร <span class="field-dot">${esc(d['Phone'] || '-')}</span></div>
         </div>
-        <div class="row g-1 mt-1">
-          <div class="col-7">ชื่อ-สกุลบิดา: <span class="field-dot" style="min-width:150px;">${esc(d['Father Name'] || '-')}</span></div>
-          <div class="col-5">สถานภาพ: <span class="field-dot">${esc(d['Father Status'] || '-')}</span> &nbsp; อาชีพ: <span class="field-dot">${esc(d['Father Occupation'] || '-')}</span></div>
-          <div class="col-7">เลขบัตร ปชช. บิดา: <span class="field-dot">${esc(d['Father ID Card'] || '-')}</span></div>
-          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Father Phone'] || '-')}</span></div>
+        <div class="person-grid">
+          <div>ชื่อ-สกุลบิดา: <span class="field-dot" style="min-width:150px;">${esc(d['Father Name'] || '-')}</span></div>
+          <div>สถานภาพ: <span class="field-dot">${esc(d['Father Status'] || '-')}</span> อาชีพ: <span class="field-dot">${esc(d['Father Occupation'] || '-')}</span></div>
+          <div>เลขบัตร ปชช. บิดา: <span class="field-dot">${esc(d['Father ID Card'] || '-')}</span></div>
+          <div>เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Father Phone'] || '-')}</span></div>
 
-          <div class="col-7 mt-1">ชื่อ-สกุลมารดา: <span class="field-dot" style="min-width:150px;">${esc(d['Mother Name'] || '-')}</span></div>
-          <div class="col-5 mt-1">สถานภาพ: <span class="field-dot">${esc(d['Mother Status'] || '-')}</span> &nbsp; อาชีพ: <span class="field-dot">${esc(d['Mother Occupation'] || '-')}</span></div>
-          <div class="col-7">เลขบัตร ปชช. มารดา: <span class="field-dot">${esc(d['Mother ID Card'] || '-')}</span></div>
-          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Mother Phone'] || '-')}</span></div>
+          <div>ชื่อ-สกุลมารดา: <span class="field-dot" style="min-width:150px;">${esc(d['Mother Name'] || '-')}</span></div>
+          <div>สถานภาพ: <span class="field-dot">${esc(d['Mother Status'] || '-')}</span> อาชีพ: <span class="field-dot">${esc(d['Mother Occupation'] || '-')}</span></div>
+          <div>เลขบัตร ปชช. มารดา: <span class="field-dot">${esc(d['Mother ID Card'] || '-')}</span></div>
+          <div>เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Mother Phone'] || '-')}</span></div>
 
-          <div class="col-7 mt-1">ชื่อ-สกุลผู้ปกครอง: <span class="field-dot" style="min-width:150px;">${esc(d['Guardian Name'] || '-')}</span></div>
-          <div class="col-5 mt-1">สถานภาพ: <span class="field-dot">${esc(d['Guardian Status'] || '-')}</span> &nbsp; เกี่ยวข้องเป็น: <span class="field-dot">${esc(d['Guardian Relation'] || '-')}</span></div>
-          <div class="col-7">เลขบัตร ปชช. ผู้ปกครอง: <span class="field-dot">${esc(d['Guardian ID Card'] || '-')}</span></div>
-          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Guardian Phone'] || '-')}</span></div>
+          <div>ชื่อ-สกุลผู้ปกครอง: <span class="field-dot" style="min-width:150px;">${esc(d['Guardian Name'] || '-')}</span></div>
+          <div>สถานภาพ: <span class="field-dot">${esc(d['Guardian Status'] || '-')}</span> เกี่ยวข้องเป็น: <span class="field-dot">${esc(d['Guardian Relation'] || '-')}</span></div>
+          <div>เลขบัตร ปชช. ผู้ปกครอง: <span class="field-dot">${esc(d['Guardian ID Card'] || '-')}</span></div>
+          <div>เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Guardian Phone'] || '-')}</span></div>
         </div>
       </div>
 
@@ -1118,12 +1151,12 @@ async function openPrintForm(idx) {
           </div>
         </div>
         <div class="col-7">
-          <div class="border rounded p-2 text-center d-flex flex-column justify-content-between" style="height: 100%; font-size:12px;">
+          <div class="border rounded p-2 text-center" style="font-size:12px;">
             <div class="text-start">
               ข้าพเจ้าขอรับรองว่าข้อความในใบสมัครนี้เป็นความจริงทุกประการ และข้าพเจ้ายินยอมปฏิบัติตามระเบียบข้อบังคับของโรงเรียนทุกประการ 
               หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทางโรงเรียนถอนสภาพจากการเป็นนักเรียน ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จากโรงเรียนทั้งสิ้น
             </div>
-            <div class="my-2">
+            <div class="mt-3">
               ลงชื่อ ................................................................ ผู้สมัคร<br>
               ( <span class="field-dot" style="min-width:160px;">${esc(d['Full Name'])}</span> )<br>
               วันที่ ........... เดือน .......................... พ.ศ. ...............
@@ -1366,7 +1399,7 @@ function delNews(id) {
 /* ---- Edit modal ---- */
 const PL = [['Name','ชื่อ-นามสกุล'],['ID Card','เลขบัตรประชาชน'],['Status','สถานภาพ'],['Address','ที่อยู่'],['Phone','เบอร์โทร'],['Occupation','อาชีพ'],['Income','รายได้ต่อปี (บาท)']];
 const EDIT_SECTIONS = [
-  { t: 'ข้อมูลนักเรียน', f: [['Full Name','ชื่อ-นามสกุล'],['Level','ระดับชั้น','level'],['Phone','เบอร์โทรศัพท์'],['GPAX','เกรดเฉลี่ย (GPAX)'],['Birth Date','วันเกิด (วว/ดด/พ.ศ.)'],['Source','ช่องทางที่ทราบข่าว'],['Address','ที่อยู่','area'],['Recommender','ผู้แนะนำ']] },
+  { t: 'ข้อมูลนักเรียน', f: [['Full Name','ชื่อ-นามสกุล'],['Level','ระดับชั้น','level'],['Phone','เบอร์โทรศัพท์'],['GPAX','เกรดเฉลี่ย (GPAX)'],['Birth Date','วันเกิด (วว/ดด/พ.ศ.)'],['Chronic Disease','โรคประจำตัว'],['Source','ช่องทางที่ทราบข่าว'],['Address','ที่อยู่','area'],['Recommender','ผู้แนะนำ']] },
   { t: 'โรงเรียนเดิม', f: [['Prev School','โรงเรียนเดิม'],['Prev School District','อำเภอ'],['Prev School Province','จังหวัด']] },
   { t: 'บิดา-มารดา', f: [['Parents Marital Status','สถานภาพสมรสของบิดา-มารดา']] },
   { t: 'บิดา', f: PL.map(x => ['Father ' + x[0], x[1], x[0] === 'Address' ? 'area' : x[0] === 'Status' ? 'pstatus' : '']) },
@@ -1645,6 +1678,7 @@ const DRAFT_KEY = 'iwf_admission_draft_v1', IWF = { name: 'โรงเรีย
 let lastPST = 'other', draftTimer = null;
 
 function toggleMarital(v) { $('#parentsMaritalOther').toggle(v === 'อื่นๆ'); }
+function toggleChronic(v) { $('#chronicDetailWrap').toggle(v === 'มี').find('#chronic_detail').prop('required', v === 'มี'); if (v !== 'มี') $('#chronic_detail').val(''); }
 function setPrevSchoolType(v, keep) {
   const iwf = v === 'iwf', ids = ['#prevSchool', '#prevSchoolDistrict', '#prevSchoolProvince'];
   if (iwf) { $('#prevSchool').val(IWF.name); $('#prevSchoolDistrict').val(IWF.dist); $('#prevSchoolProvince').val(IWF.prov); }
@@ -1672,7 +1706,7 @@ function resetRegForm() {
   $('#blk-guardian .g-free').show();
   ['#prevSchool', '#prevSchoolDistrict', '#prevSchoolProvince'].forEach(s => lockField(s, false));
   lastPST = 'other';
-  $('#source_other,#rec_name,#parentsMaritalOther').hide();
+  $('#source_other,#rec_name,#parentsMaritalOther,#chronicDetailWrap').hide();
   $('#regForm .is-invalid').removeClass('is-invalid');
 }
 function restoreDraft() {
@@ -1682,7 +1716,7 @@ function restoreDraft() {
   if (Date.now() - (d.t || 0) > 7 * 864e5) return resetRegForm();
   Object.keys(d.v || {}).forEach(id => { const el = document.getElementById(id); if (el) el.value = d.v[id]; });
   (d.c || []).forEach(id => $('#' + id).prop('checked', true));
-  toggleOther($('#source_opt').val()); toggleRec($('#rec_opt').val()); toggleMarital($('#parentsMarital').val());
+  toggleOther($('#source_opt').val()); toggleRec($('#rec_opt').val()); toggleMarital($('#parentsMarital').val()); toggleChronic($('#chronic_opt').val());
   if (d.g) { $('#gm_' + d.g).prop('checked', true); setGuardianMode(d.g); }
   setPrevSchoolType($('#prevSchoolType').val(), true);
   if (d.v && (d.v.idCard || d.v.fullName || d.v.phone))
