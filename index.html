@@ -56,8 +56,39 @@
     .news-body.ql-editor { padding: 0; height: auto; overflow: visible; font-size: 1.05rem; }
     .news-body img { max-width: 100%; height: auto; border-radius: 10px; }
     .site-footer { background: #1e3a8a; color: #e0e7ff; margin-top: 40px; }
-    #nwEditor { height: 320px; background: #fff; }
+    #nwEditor { height: 350px; background: #fff; }
     .ban-thumb { width: 160px; height: 70px; object-fit: cover; border-radius: 10px; }
+
+    /* Quill Image Toolbar Controls */
+    .img-toolbar { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 6px 12px; display: none; margin-top: 8px; gap: 8px; align-items: center; }
+    .ql-editor img { cursor: pointer; transition: outline 0.2s; }
+    .ql-editor img.selected-img { outline: 3px solid var(--primary); }
+
+    /* ================= A4 Print Form Styles ================= */
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; background: #fff; }
+      .no-print { display: none !important; }
+      .page-break { page-break-after: always; break-after: page; }
+      @page { size: A4 portrait; margin: 8mm 10mm; }
+    }
+    .print-page { width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000; font-size: 13.5px; line-height: 1.35; padding: 10mm 12mm; box-sizing: border-box; }
+    .print-header-table { width: 100%; margin-bottom: 5px; }
+    .print-title { font-size: 19px; font-weight: 700; text-align: center; margin-bottom: 2px; }
+    .print-subtitle { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 1px; }
+    .print-address { font-size: 12.5px; text-align: center; }
+    .print-eng { font-size: 16px; font-weight: 800; text-align: center; color: #047857; letter-spacing: 0.5px; }
+    .green-banner { background: #dcfce7; border: 1.5px solid #16a34a; border-radius: 10px; padding: 6px 12px; margin: 8px 0; font-size: 13px; font-weight: 600; }
+    .section-head { background: #f1f5f9; border-left: 5px solid #16a34a; padding: 4px 8px; font-weight: 700; font-size: 14px; margin: 7px 0 5px 0; border-radius: 3px; }
+    .field-dot { border-bottom: 1px dotted #333; padding: 0 4px; font-weight: 600; display: inline-block; min-width: 50px; }
+    .dot-line { border-bottom: 1px dotted #333; flex-grow: 1; min-height: 18px; margin: 0 4px; }
+    .check-box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #333; border-radius: 50%; vertical-align: middle; margin-right: 4px; }
+    .student-photo-box { width: 105px; height: 135px; border: 1.5px solid #000; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; background: #f8fafc; }
+    .student-photo-box img { width: 100%; height: 100%; object-fit: cover; }
+    .official-box { border: 1.5px solid #16a34a; border-radius: 8px; padding: 6px 10px; background: #f0fdf4; font-size: 12px; }
+    .behavior-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .behavior-table th, .behavior-table td { border: 1px solid #333; padding: 6px 8px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -263,19 +294,29 @@
       <div class="col-md-4 card p-4 text-center shadow">
         <i class="bi bi-shield-lock display-4 mb-3 text-primary"></i>
         <h5 class="fw-bold">เจ้าหน้าที่ล็อกอิน</h5>
-        <input type="password" id="adPass" class="form-control mb-3 text-center" placeholder="รหัสผ่าน" onkeydown="if(event.key==='Enter')loadAd()">
-        <button class="btn btn-dark w-100 rounded-pill fw-bold" onclick="loadAd()">เข้าสู่ระบบ</button>
+        <input type="password" id="adPass" class="form-control mb-3 text-center" placeholder="รหัสผ่าน" onkeydown="if(event.key==='Enter')loadAd(true)">
+        <div class="form-check text-start mb-3">
+          <input class="form-check-input" type="checkbox" id="rememberPass" checked>
+          <label class="form-check-label small text-muted" for="rememberPass">จดจำการเข้าสู่ระบบบนอุปกรณ์นี้</label>
+        </div>
+        <button class="btn btn-dark w-100 rounded-pill fw-bold" onclick="loadAd(true)">เข้าสู่ระบบ</button>
       </div>
     </div>
 
     <div id="adContent" style="display:none;">
-      <ul class="nav nav-pills mb-3 gap-2">
-        <li class="nav-item"><button class="nav-link active rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-list"><i class="bi bi-table me-1"></i>ผู้สมัคร</button></li>
-        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-banner" onclick="loadBannerAdmin()"><i class="bi bi-images me-1"></i>จัดการแบนเนอร์</button></li>
-        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-rounds" onclick="loadRoundsAdmin()"><i class="bi bi-calendar-event me-1"></i>รอบรับสมัคร</button></li>
-        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-news" onclick="loadNewsAdmin()"><i class="bi bi-megaphone me-1"></i>ข่าวประกาศ</button></li>
-      </ul>
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <ul class="nav nav-pills gap-2">
+          <li class="nav-item"><button class="nav-link active rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-list"><i class="bi bi-table me-1"></i>ผู้สมัคร</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-levels" onclick="loadLevelsAdmin()"><i class="bi bi-mortarboard me-1"></i>ระดับชั้นที่เปิดรับ</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-banner" onclick="loadBannerAdmin()"><i class="bi bi-images me-1"></i>จัดการแบนเนอร์</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-rounds" onclick="loadRoundsAdmin()"><i class="bi bi-calendar-event me-1"></i>รอบรับสมัคร</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-news" onclick="loadNewsAdmin()"><i class="bi bi-megaphone me-1"></i>ข่าวประกาศ</button></li>
+        </ul>
+        <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="logoutAdmin()"><i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบ</button>
+      </div>
+
       <div class="tab-content">
+        <!-- ผู้สมัคร -->
         <div class="tab-pane fade show active" id="ad-tab-list">
           <div class="row g-3 mb-4" id="statGrid"></div>
           <div class="card p-3 mb-4 shadow-sm border-0">
@@ -308,6 +349,26 @@
           </div>
         </div>
 
+        <!-- จัดการระดับชั้น -->
+        <div class="tab-pane fade" id="ad-tab-levels">
+          <div class="card p-3 mb-3">
+            <h6 class="fw-bold text-primary" id="lvFormTitle"><i class="bi bi-plus-circle me-1"></i>เพิ่มระดับชั้น</h6>
+            <input type="hidden" id="lvRow">
+            <div class="row g-2">
+              <div class="col-md-5"><label class="form-label small fw-bold">ชื่อระดับชั้น (เช่น ม.ปลาย)</label><input id="lvName" class="form-control" placeholder="ชื่อที่แสดงและจัดกลุ่ม"></div>
+              <div class="col-md-3"><label class="form-label small fw-bold">รหัสย่อบัตรสอบ (เช่น MP)</label><input id="lvCode" class="form-control text-uppercase" placeholder="รหัสย่อ เช่น MP, MT"></div>
+              <div class="col-md-4"><label class="form-label small fw-bold">ข้อความกำกับ (เช่น ม.ปลาย (MP))</label><input id="lvLabel" class="form-control" placeholder="ข้อความเต็มในตัวเลือก"></div>
+              <div class="col-12 d-flex gap-2 mt-2">
+                <button class="btn btn-primary rounded-pill px-4" onclick="saveLevel()">บันทึกระดับชั้น</button>
+                <button class="btn btn-light rounded-pill px-4" onclick="resetLevelForm()">ล้างฟอร์ม</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-responsive bg-white p-3 rounded-4 shadow-sm border"><table class="table align-middle mb-0">
+            <thead><tr class="table-light"><th>ชื่อระดับชั้น</th><th>รหัสย่อบัตรสอบ</th><th>ข้อความที่แสดงในตัวเลือก</th><th></th></tr></thead><tbody id="lvBody"></tbody></table></div>
+        </div>
+
+        <!-- จัดการแบนเนอร์ -->
         <div class="tab-pane fade" id="ad-tab-banner">
           <div class="card p-3 mb-3">
             <h6 class="fw-bold text-primary"><i class="bi bi-plus-circle me-1"></i>เพิ่มแบนเนอร์</h6>
@@ -322,6 +383,7 @@
           <div id="banList" class="d-flex flex-column gap-2"></div>
         </div>
 
+        <!-- รอบรับสมัคร -->
         <div class="tab-pane fade" id="ad-tab-rounds">
           <div class="card p-3 mb-3">
             <h6 class="fw-bold text-primary" id="rdFormTitle"><i class="bi bi-plus-circle me-1"></i>เพิ่มรอบรับสมัคร</h6>
@@ -334,12 +396,12 @@
               <div class="col-12"><label class="form-label small fw-bold">หมายเหตุ</label><input id="rdNote" class="form-control" placeholder="ไม่บังคับ"></div>
               <div class="col-12 d-flex gap-2"><button class="btn btn-primary rounded-pill px-4" onclick="saveRound()">บันทึกรอบ</button><button class="btn btn-light rounded-pill px-4" onclick="resetRoundForm()">ล้างฟอร์ม</button></div>
             </div>
-            <small class="text-muted mt-2">ถ้ามีการตั้งรอบไว้ ผู้สมัครจะสมัครได้เฉพาะช่วงเวลาและระดับชั้นที่เปิดเท่านั้น (ถ้าไม่ตั้งรอบเลย = สมัครได้ตลอด) เวลาเป็นเวลาประเทศไทย</small>
           </div>
           <div class="table-responsive bg-white p-3 rounded-4 shadow-sm border"><table class="table align-middle mb-0">
             <thead><tr class="table-light"><th>รอบ</th><th>เปิด</th><th>ปิด</th><th>ระดับชั้น</th><th></th></tr></thead><tbody id="rdBody"></tbody></table></div>
         </div>
 
+        <!-- ข่าวประกาศ -->
         <div class="tab-pane fade" id="ad-tab-news">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h5 class="fw-bold mb-0"><i class="bi bi-megaphone me-2"></i>ข่าวประกาศ</h5>
@@ -370,6 +432,7 @@
   </div>
 </div>
 
+<!-- ===== NEWS MODAL (WITH IMAGE RESIZE & ALIGN TOOLBAR) ===== -->
 <div class="modal fade" id="newsModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content" style="border-radius: 20px;">
@@ -386,12 +449,45 @@
           <div class="col-md-6"><label class="form-label small fw-bold">ลิงก์ไฟล์แนบ/เอกสาร (เช่น PDF บน Drive)</label><input id="nwAttach" class="form-control" placeholder="https://..."></div>
         </div>
         <div id="nwEditor"></div>
-        <div class="d-flex gap-4 mt-5 pt-2">
+        <!-- เครื่องมือจัดตำแหน่งและขนาดรูปภาพที่คลิกเลือก -->
+        <div id="imgToolbar" class="img-toolbar">
+          <span class="small fw-bold text-muted"><i class="bi bi-image me-1"></i>จัดการรูปภาพที่เลือก:</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary" onclick="setImgAlign('left')" title="ชิดซ้าย"><i class="bi bi-text-left"></i></button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setImgAlign('center')" title="กึ่งกลาง"><i class="bi bi-text-center"></i></button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setImgAlign('right')" title="ชิดขวา"><i class="bi bi-text-right"></i></button>
+          </div>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-primary" onclick="setImgWidth('25%')">25%</button>
+            <button type="button" class="btn btn-outline-primary" onclick="setImgWidth('50%')">50%</button>
+            <button type="button" class="btn btn-outline-primary" onclick="setImgWidth('75%')">75%</button>
+            <button type="button" class="btn btn-outline-primary" onclick="setImgWidth('100%')">100%</button>
+          </div>
+        </div>
+        <div class="d-flex gap-4 mt-4 pt-2">
           <div class="form-check"><input class="form-check-input" type="checkbox" id="nwPub" checked><label class="form-check-label" for="nwPub">เผยแพร่ทันที</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" id="nwPin"><label class="form-check-label" for="nwPin">ปักหมุดไว้บนสุด</label></div>
         </div>
       </div>
       <div class="modal-footer border-0"><button class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">ยกเลิก</button><button class="btn btn-primary rounded-pill px-4" onclick="saveNews()">บันทึก</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PRINT MODAL & PRINT AREA (A4) ===== -->
+<div class="modal fade" id="printModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius: 20px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold text-primary"><i class="bi bi-printer me-2"></i>พิมพ์ใบสมัครนักเรียน (A4)</h5>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-success rounded-pill px-4" onclick="window.print()"><i class="bi bi-printer-fill me-1"></i> พิมพ์ / บันทึก PDF</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body p-2 p-md-4" style="background:#e2e8f0;">
+        <div id="printArea"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -416,16 +512,14 @@
 <script>
 /* ================= CONFIG ================= */
 const API_URL = "https://script.google.com/macros/s/AKfycbyBt_snC4LmPgldOXHzAujFVtDRZZeb7490ardXdJocbOQWWyXd9rIFjWaSCXxjRQok/exec";
-const LEVELS = [
+let LEVELS = [
   ['อนุบาล','อนุบาล (ANB)'], ['ประถม','ประถม (PTM)'], ['ม.ต้น','ม.ต้น (MT)'], ['ห้องกีฬาม.ต้น','ม.ต้น ห้องกีฬา (ISP)'],
   ['ม.ปลาย','ม.ปลาย (MP)'], ['ห้องกีฬาม.ปลาย','ม.ปลาย ห้องกีฬา (ISP)'], ['ห้องพิเศษม.ต้น','ห้องพิเศษม.ต้น (QCP)'],
   ['ห้องพิเศษม.ปลาย','ห้องพิเศษม.ปลาย (UP)'], ['ปวช.สาขาอุตสาหกรรมดิจิทัลและเทคโนโลยีสารสนเทศ','ปวช.สาขาอุตสาหกรรมดิจิทัล (MUTEC)']
 ];
 const PROVINCES = "กรุงเทพมหานคร,กระบี่,กาญจนบุรี,กาฬสินธุ์,กำแพงเพชร,ขอนแก่น,จันทบุรี,ฉะเชิงเทรา,ชลบุรี,ชัยนาท,ชัยภูมิ,ชุมพร,เชียงราย,เชียงใหม่,ตรัง,ตราด,ตาก,นครนายก,นครปฐม,นครพนม,นครราชสีมา,นครศรีธรรมราช,นครสวรรค์,นนทบุรี,นราธิวาส,น่าน,บึงกาฬ,บุรีรัมย์,ปทุมธานี,ประจวบคีรีขันธ์,ปราจีนบุรี,ปัตตานี,พระนครศรีอยุธยา,พะเยา,พังงา,พัทลุง,พิจิตร,พิษณุโลก,เพชรบุรี,เพชรบูรณ์,แพร่,ภูเก็ต,มหาสารคาม,มุกดาหาร,แม่ฮ่องสอน,ยะลา,ยโสธร,ร้อยเอ็ด,ระนอง,ระยอง,ราชบุรี,ลพบุรี,ลำปาง,ลำพูน,เลย,ศรีสะเกษ,สกลนคร,สงขลา,สตูล,สมุทรปราการ,สมุทรสงคราม,สมุทรสาคร,สระแก้ว,สระบุรี,สิงห์บุรี,สุโขทัย,สุพรรณบุรี,สุราษฎร์ธานี,สุรินทร์,หนองคาย,หนองบัวลำภู,อ่างทอง,อำนาจเจริญ,อุดรธานี,อุตรดิตถ์,อุทัยธานี,อุบลราชธานี".split(',');
 const PERSON_STATUS = ['มีชีวิตอยู่','ถึงแก่กรรม','ไม่ทราบ/ติดต่อไม่ได้'];
-const ADDR = {
-  student: { house:'#addr_house', sub:'#subdistrict', dist:'#district', prov:'#province', zip:'#zipcode' }
-};
+const ADDR = { student: { house:'#addr_house', sub:'#subdistrict', dist:'#district', prov:'#province', zip:'#zipcode' } };
 ['father','mother','guardian'].forEach(p => ADDR[p] = { house:`#${p}_house`, sub:`#${p}_sub`, dist:`#${p}_dist`, prov:`#${p}_prov`, zip:`#${p}_zip` });
 const ADDR_KEYS = ['house','sub','dist','prov','zip'];
 const fid = (p,k) => ADDR_KEYS.includes(k) ? ADDR[p][k] : `#${p}_${k}`;
@@ -439,7 +533,6 @@ const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
 
 async function api(action, payload = {}) {
   try {
-    // ส่งเป็น text/plain (ไม่ตั้ง header) เพื่อเลี่ยง CORS preflight ของ Apps Script
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action }, payload)) });
     return await res.json();
   } catch (e) { return { ok: false, message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + e.message }; }
@@ -477,6 +570,9 @@ function showView(n) {
   $('#view-' + n).addClass('active'); $('#nav-' + (n === 'newsdetail' ? 'news' : n)).addClass('active');
   if ($('.navbar-collapse').hasClass('show')) $('.navbar-toggler').click();
   if (n !== 'news' && n !== 'newsdetail') setUrl(BASE);
+  if (n === 'admin' && !$('#adContent').is(':visible')) {
+    checkSavedLogin();
+  }
   window.scrollTo(0, 0);
 }
 function toggleOther(v) { $('#source_other').toggle(v === 'อื่นๆ').prop('required', v === 'อื่นๆ'); }
@@ -484,7 +580,11 @@ function toggleRec(v) { $('#rec_name').toggle(v === 'มี').prop('required', v
 function pv(el, id) { if (!el.files[0]) return; const r = new FileReader(); r.onload = e => { const i = document.getElementById(id); i.src = e.target.result; i.style.display = 'block'; }; r.readAsDataURL(el.files[0]); }
 
 /* ================= Init ================= */
-$('#level').html('<option value="" disabled selected>-- เลือกแผนก/ระดับชั้น --</option>' + LEVELS.map(l => `<option value="${esc(l[0])}">${esc(l[1])}</option>`).join(''));
+function refreshLevelSelects() {
+  $('#level').html('<option value="" disabled selected>-- เลือกแผนก/ระดับชั้น --</option>' + LEVELS.map(l => `<option value="${esc(l[0])}">${esc(l[1])}</option>`).join(''));
+  $('#rdLevels').html(LEVELS.map((l, i) => `<div class="col-md-6"><div class="form-check"><input class="form-check-input rd-lv" type="checkbox" id="rdl${i}" value="${esc(l[0])}"><label class="form-check-label small" for="rdl${i}">${esc(l[1])}</label></div></div>`).join(''));
+  buildStatGrid();
+}
 $('#provList').html(PROVINCES.map(p => `<option value="${p}">`).join(''));
 
 function personFields(p) {
@@ -546,7 +646,6 @@ function initTh(p) {
   const a = ADDR[p];
   try { $.Thailand({ $subdistrict: $(a.sub), $district: $(a.dist), $province: $(a.prov), $zipcode: $(a.zip) }); } catch (e) { console.warn(e); }
 }
-// โหลด JQL สำรองจาก jsDelivr ถ้าไฟล์ของ earthchie โหลดไม่ขึ้น ถ้ายังไม่ได้ก็ข้ามระบบเติมที่อยู่อัตโนมัติ (พิมพ์เองได้)
 function ensureJQL(cb) {
   if (typeof JQL !== 'undefined') return cb(true);
   const s = document.createElement('script');
@@ -555,12 +654,22 @@ function ensureJQL(cb) {
   document.head.appendChild(s);
 }
 ensureJQL(ok => {
-  if (!ok) return console.warn('JQL โหลดไม่ได้: ปิดระบบเติมที่อยู่อัตโนมัติ');
+  if (!ok) return;
   initTh('student');
-  ['father','mother','guardian'].forEach((p, i) => setTimeout(() => initTh(p), 1500 * (i + 1)));
+  ['father','mother','guardian'].forEach((p, i) => setTimeout(() => initTh(p), 1200 * (i + 1)));
 });
 
-document.addEventListener('DOMContentLoaded', () => { loadConfig(); loadBanners(); loadRounds(); loadNews(); route(); });
+document.addEventListener('DOMContentLoaded', () => {
+  loadLevels(); loadConfig(); loadBanners(); loadRounds(); loadNews(); route();
+});
+
+async function loadLevels() {
+  const r = await api('getLevels');
+  if (r.ok && r.levels && r.levels.length) {
+    LEVELS = r.levels.map(l => [l.name, l.label || `${l.name} (${l.code})`]);
+  }
+  refreshLevelSelects();
+}
 
 async function loadConfig() {
   const r = await api('getConfig');
@@ -699,28 +808,75 @@ async function submitNewSlip() {
   } catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
 }
 
-/* ================= Admin ================= */
-const STATS = [
-  ['all','ยอดสมัครทั้งหมด','bi-people','bg-primary text-white',''], ['อนุบาล','อนุบาล (ANB)','bi-balloon','bg-success text-white',''],
-  ['ประถม','ประถม (PTM)','bi-book','bg-info text-white',''], ['ม.ต้น','ม.ต้น (MT)','bi-mortarboard','bg-warning text-dark',''],
-  ['ห้องกีฬาม.ต้น','ม.ต้น กีฬา (ISP)','bi-dribbble','bg-warning text-dark','filter:brightness(.9)'], ['ม.ปลาย','ม.ปลาย (MP)','bi-award','bg-danger text-white',''],
-  ['ห้องกีฬาม.ปลาย','ม.ปลาย กีฬา (ISP)','bi-trophy','bg-danger text-white','filter:brightness(.9)'], ['ห้องพิเศษม.ต้น','ห้องพิเศษต้น (QCP)','bi-star-fill','text-white','background:#6366f1'],
-  ['ห้องพิเศษม.ปลาย','ห้องพิเศษปลาย (UP)','bi-rocket-takeoff','text-white','background:#a855f7'], ['ปวช.สาขาอุตสาหกรรมดิจิทัลและเทคโนโลยีสารสนเทศ','ปวช. (MUTEC)','bi-cpu','text-white','background:#0ea5e9']
-];
-$('#statGrid').html(STATS.map((s, i) => `<div class="col-6 col-lg-3"><div class="stat-card card h-100 ${s[3]} p-3 ${i === 0 ? 'active-filter' : ''}" style="${s[4]}" data-level="${esc(s[0])}">
-  <div class="stat-label">${s[1]}</div><div class="stat-value" data-count="${esc(s[0])}">0</div><i class="bi ${s[2]} stat-icon"></i></div></div>`).join(''));
+/* ================= Admin & LocalStorage Auth ================= */
+const AD_PASS_KEY = 'iwf_ad_auth_pwd';
+
+function checkSavedLogin() {
+  let saved = '';
+  try { saved = localStorage.getItem(AD_PASS_KEY) || ''; } catch(e){}
+  if (saved) {
+    $('#adPass').val(saved);
+    loadAd(false);
+  }
+}
+
+function logoutAdmin() {
+  try { localStorage.removeItem(AD_PASS_KEY); } catch(e){}
+  $('#adPass').val(''); currPass = '';
+  $('#adContent').hide(); $('#adAuth').show();
+  Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'ออกจากระบบแล้ว', showConfirmButton: false, timer: 1500 });
+}
+
+function buildStatGrid() {
+  const base = [
+    { key: 'all', label: 'ยอดสมัครทั้งหมด', icon: 'bi-people', cls: 'bg-primary text-white', style: '' }
+  ];
+  const colors = [
+    'bg-success text-white', 'bg-info text-white', 'bg-warning text-dark',
+    'bg-danger text-white', 'background:#6366f1;color:#fff;', 'background:#a855f7;color:#fff;', 'background:#0ea5e9;color:#fff;'
+  ];
+  LEVELS.forEach((l, i) => {
+    const clr = colors[i % colors.length];
+    base.push({
+      key: l[0],
+      label: l[1],
+      icon: 'bi-mortarboard',
+      cls: clr.startsWith('bg-') ? clr : '',
+      style: clr.startsWith('bg-') ? '' : clr
+    });
+  });
+
+  $('#statGrid').html(base.map((s, i) => `
+    <div class="col-6 col-lg-3"><div class="stat-card card h-100 ${s.cls} p-3 ${s.key === currentLevelFilter ? 'active-filter' : ''}" style="${s.style}" data-level="${esc(s.key)}">
+      <div class="stat-label">${s.label}</div><div class="stat-value" data-count="${esc(s.key)}">0</div><i class="bi ${s.icon} stat-icon"></i></div></div>`).join(''));
+}
+
 $(document).on('click', '.stat-card', function () {
   currentLevelFilter = $(this).data('level'); $('.stat-card').removeClass('active-filter'); $(this).addClass('active-filter');
   filterAdminTable(); document.getElementById('tblWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-async function loadAd() {
-  currPass = $('#adPass').val();
+async function loadAd(manual = false) {
+  currPass = $('#adPass').val().trim();
+  if (!currPass) {
+    try { currPass = localStorage.getItem(AD_PASS_KEY) || ''; } catch(e){}
+    $('#adPass').val(currPass);
+  }
+  if (!currPass) return;
   currYear = $('#adYear').val() || '';
-  loading('กำลังโหลดข้อมูล...');
+  if (manual) loading('กำลังโหลดข้อมูล...');
   const r = await api('getAdminData', { pass: currPass, year: currYear });
-  Swal.close();
-  if (!r.ok) return Swal.fire('ผิดพลาด', r.code === 401 ? 'รหัสผ่านไม่ถูกต้อง' : (r.message || ''), 'error');
+  if (manual) Swal.close();
+  if (!r.ok) {
+    if (manual) Swal.fire('ผิดพลาด', r.code === 401 ? 'รหัสผ่านไม่ถูกต้อง' : (r.message || ''), 'error');
+    try { localStorage.removeItem(AD_PASS_KEY); } catch(e){}
+    $('#adAuth').show(); $('#adContent').hide();
+    return;
+  }
+  // บันทึก LocalStorage หากจำรหัสผ่าน
+  if ($('#rememberPass').is(':checked') || !manual) {
+    try { localStorage.setItem(AD_PASS_KEY, currPass); } catch(e){}
+  }
   $('#adAuth').hide(); $('#adContent').show();
   currYear = r.year;
   $('#adYear').html(r.years.map(y => `<option value="${esc(y)}" ${y === r.year ? 'selected' : ''}>ปีการศึกษา ${esc(y)}</option>`).join(''));
@@ -732,8 +888,8 @@ function renderAdminTable(data) {
   const b = $('#adBody').empty();
   if (!data.length) return b.append('<tr><td colspan="6" class="text-center text-muted py-4">ไม่มีข้อมูล</td></tr>');
   [...data].reverse().forEach(r => {
-    const photoBtn = r.photo ? `<a href="${esc(safeUrl(r.photo))}" target="_blank" class="btn btn-sm btn-info text-white"><i class="bi bi-image"></i></a>` : '';
-    const slipBtn = r.slip ? `<a href="${esc(safeUrl(r.slip))}" target="_blank" class="btn btn-sm btn-warning"><i class="bi bi-receipt"></i></a>` : '';
+    const photoBtn = r.photo ? `<a href="${esc(safeUrl(r.photo))}" target="_blank" class="btn btn-sm btn-info text-white" title="ดูรูปถ่าย"><i class="bi bi-image"></i></a>` : '';
+    const slipBtn = r.slip ? `<a href="${esc(safeUrl(r.slip))}" target="_blank" class="btn btn-sm btn-warning" title="ดูสลิป"><i class="bi bi-receipt"></i></a>` : '';
     const ok = r.status.includes('ตรวจสอบแล้ว');
     b.append(`<tr>
       <td><b>${esc(r.fullName)}</b><br><small class="text-muted">${esc(r.idCard)}</small></td>
@@ -742,10 +898,11 @@ function renderAdminTable(data) {
       <td>${photoBtn} ${slipBtn}</td>
       <td><span class="badge ${ok ? 'bg-success' : 'bg-warning text-dark'}">${esc(r.status)}</span></td>
       <td><div class="btn-group btn-group-sm">
-        <button class="btn btn-success" onclick="upd(${r.rowIndex},'ตรวจสอบแล้ว/มีสิทธิ์สอบ')"><i class="bi bi-check-lg"></i></button>
-        <button class="btn btn-danger" onclick="upd(${r.rowIndex},'ไม่ผ่าน/แก้ไขเอกสาร')"><i class="bi bi-x-lg"></i></button>
-        <button class="btn btn-primary" onclick="openEdit(${r.rowIndex})"><i class="bi bi-pencil-square"></i></button>
-        <button class="btn btn-dark" onclick="delRow(${r.rowIndex})"><i class="bi bi-trash"></i></button></div></td></tr>`);
+        <button class="btn btn-success" onclick="upd(${r.rowIndex},'ตรวจสอบแล้ว/มีสิทธิ์สอบ')" title="อนุมัติ"><i class="bi bi-check-lg"></i></button>
+        <button class="btn btn-danger" onclick="upd(${r.rowIndex},'ไม่ผ่าน/แก้ไขเอกสาร')" title="ปฏิเสธ/แก้ไข"><i class="bi bi-x-lg"></i></button>
+        <button class="btn btn-info text-white" onclick="openPrintForm(${r.rowIndex})" title="พิมพ์ใบสมัคร"><i class="bi bi-printer"></i></button>
+        <button class="btn btn-primary" onclick="openEdit(${r.rowIndex})" title="แก้ไขข้อมูล"><i class="bi bi-pencil-square"></i></button>
+        <button class="btn btn-dark" onclick="delRow(${r.rowIndex})" title="ลบ"><i class="bi bi-trash"></i></button></div></td></tr>`);
   });
 }
 function getFiltered() {
@@ -755,8 +912,8 @@ function getFiltered() {
 }
 function filterAdminTable() {
   renderAdminTable(getFiltered());
-  const s = STATS.find(x => x[0] === currentLevelFilter);
-  $('#filterLabel').text(s ? s[1] : 'ทั้งหมด');
+  const s = LEVELS.find(x => x[0] === currentLevelFilter);
+  $('#filterLabel').text(currentLevelFilter === 'all' ? 'ทั้งหมด' : (s ? s[1] : currentLevelFilter));
 }
 function resetAdminFilter() {
   $('#adminSearch').val(''); $('#filterSource').val(''); currentLevelFilter = 'all';
@@ -787,7 +944,426 @@ function delRow(idx) {
   });
 }
 
-/* ---- Edit modal (สร้างฟอร์มจากรายการฟิลด์) ---- */
+/* ================= Admin: ระดับชั้น (Levels) ================= */
+let adLevels = [];
+function resetLevelForm() {
+  $('#lvRow, #lvName, #lvCode, #lvLabel').val('');
+  $('#lvFormTitle').html('<i class="bi bi-plus-circle me-1"></i>เพิ่มระดับชั้น');
+}
+async function loadLevelsAdmin() {
+  const r = await api('getLevels');
+  if (!r.ok) return;
+  adLevels = r.levels || [];
+  $('#lvBody').html(adLevels.length ? adLevels.map((l, i) => `<tr>
+    <td><b>${esc(l.name)}</b></td>
+    <td><span class="badge bg-primary">${esc(l.code)}</span></td>
+    <td>${esc(l.label)}</td>
+    <td class="text-nowrap text-end">
+      <button class="btn btn-sm btn-primary" onclick="editLevel(${i})"><i class="bi bi-pencil-square"></i></button>
+      <button class="btn btn-sm btn-dark" onclick="delLevel(${l.rowIndex})"><i class="bi bi-trash"></i></button>
+    </td></tr>`).join('')
+    : '<tr><td colspan="4" class="text-center text-muted py-3">ยังไม่มีข้อมูลระดับชั้น</td></tr>');
+}
+function editLevel(i) {
+  const l = adLevels[i];
+  $('#lvRow').val(l.rowIndex); $('#lvName').val(l.name); $('#lvCode').val(l.code); $('#lvLabel').val(l.label);
+  $('#lvFormTitle').html('<i class="bi bi-pencil-square me-1"></i>แก้ไขระดับชั้น');
+}
+async function saveLevel() {
+  const name = $('#lvName').val().trim(), code = $('#lvCode').val().trim(), label = $('#lvLabel').val().trim();
+  if (!name || !code) return Swal.fire('เตือน', 'กรุณากรอกชื่อและรหัสย่อระดับชั้น', 'warning');
+  loading('กำลังบันทึก...');
+  const r = await adApi('saveLevel', { rowIndex: $('#lvRow').val(), data: { name, code, label } });
+  await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: 1500 });
+  if (r.ok) {
+    resetLevelForm();
+    await loadLevels();
+    loadLevelsAdmin();
+  }
+}
+function delLevel(row) {
+  Swal.fire({ title: 'ลบระดับชั้นนี้?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33' }).then(async res => {
+    if (!res.isConfirmed) return;
+    const r = await adApi('deleteLevel', { rowIndex: row });
+    if (!r.ok) Swal.fire('ผิดพลาด', r.message || '', 'error');
+    await loadLevels();
+    loadLevelsAdmin();
+  });
+}
+
+/* ================= พิมพ์ใบสมัครนักเรียน A4 (Print Form) ================= */
+function calculateAge(birthIsoOrThai) {
+  if (!birthIsoOrThai) return '';
+  let y = 0;
+  const tm = String(birthIsoOrThai).match(/(\d{4})/);
+  if (tm) {
+    y = +tm[1];
+    if (y > 2400) y -= 543;
+  }
+  const curY = new Date().getFullYear();
+  return (y > 1900 && curY >= y) ? (curY - y) : '';
+}
+
+function parseThaiDateParts(s) {
+  const p = String(s || '').split('/');
+  if (p.length === 3) return { d: p[0], m: TH_M[+p[1]-1] || p[1], y: p[2] };
+  return { d: '.....', m: '............', y: '.........' };
+}
+
+async function openPrintForm(idx) {
+  loading('กำลังโหลดข้อมูลใบสมัคร...');
+  const r = await adApi('getStudentData', { rowIndex: idx });
+  Swal.close();
+  if (!r.ok) return Swal.fire('ผิดพลาด', r.message || '', 'error');
+  const d = r.record;
+  const b = parseThaiDateParts(d['Birth Date']);
+  const age = calculateAge(d['Birth Date']);
+  const photoTag = d['Photo Link'] ? `<img src="${esc(d['Photo Link'])}" crossOrigin="anonymous">` : '<span class="text-muted small">รูปถ่าย<br>1.5 - 2 นิ้ว</span>';
+
+  // หน้า 1 (ด้านหน้า) + หน้า 2 (ด้านหลัง) ตามรูปแบบทางการใน PDF
+  const html = `
+    <!-- ========== ด้านหน้า (Page 1) ========== -->
+    <div class="print-page page-break">
+      <table class="print-header-table">
+        <tr>
+          <td style="width: 28%; vertical-align: top;">
+            <div class="official-box">
+              <div class="fw-bold text-center">(สำหรับเจ้าหน้าที่)</div>
+              <div>ใบสมัครเลขที่ <span class="field-dot" style="min-width:60px;">${esc(d['Exam ID'] || '............')}</span>/${esc(d.Year || CONFIG.year)}</div>
+              <div>เลขประจำตัวนักเรียน <span class="field-dot" style="min-width:70px;">..................</span></div>
+            </div>
+          </td>
+          <td style="width: 44%; text-align: center; vertical-align: top;">
+            <div style="font-size: 32px; color: #16a34a;"><i class="bi bi-mortarboard-fill"></i></div>
+            <div class="print-title">ใบสมัครนักเรียน</div>
+            <div class="print-subtitle">โรงเรียนอิสลามวิทยามูลนิธิ</div>
+            <div class="print-address">57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210</div>
+            <div class="print-eng">ISLAM WITTAYA FOUNDATION SCHOOL</div>
+          </td>
+          <td style="width: 28%; text-align: right; vertical-align: top;">
+            <div class="student-photo-box ms-auto">${photoTag}</div>
+          </td>
+        </tr>
+      </table>
+
+      <div class="green-banner d-flex justify-content-between align-items-center">
+        <div>
+          <span class="text-muted">(สำหรับนักเรียน)</span> ทราบข่าวสารการรับสมัครจากช่องทางใด: 
+          <span class="field-dot text-dark">${esc(d['Source'] || '-')}</span>
+          ${d['Recommender'] && d['Recommender'] !== 'ไม่มี' ? `<br><small>ผู้แนะนำ: <span class="field-dot">${esc(d['Recommender'])}</span></small>` : ''}
+        </div>
+        <div class="text-end">
+          <div>สมัครรอบ : <span class="badge bg-success">${esc(d['Round'] || 'รอบปกติ')}</span></div>
+          <div>ระดับชั้น : <span class="field-dot text-dark">${esc(d['Level'] || '-')}</span></div>
+        </div>
+      </div>
+
+      <div class="section-head"><i class="bi bi-person-fill me-1"></i>ข้อมูลนักเรียน</div>
+      <div style="padding-left: 8px;">
+        <div class="d-flex flex-wrap gap-2 mb-1">
+          <div>ข้าพเจ้า <span class="field-dot" style="min-width:200px;">${esc(d['Full Name'])}</span></div>
+          <div class="ms-auto">โรคประจำตัว <span class="field-dot" style="min-width:100px;">ไม่มี</span></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-1">
+          <div>เลขบัตรประจำตัวประชาชน <span class="field-dot fw-bold" style="letter-spacing:1px;">${esc(d['ID Card'])}</span></div>
+          <div>เกิดวันที่ <span class="field-dot">${esc(b.d)}</span></div>
+          <div>เดือน <span class="field-dot">${esc(b.m)}</span></div>
+          <div>พ.ศ. <span class="field-dot">${esc(b.y)}</span></div>
+          <div>อายุ <span class="field-dot">${esc(age || '-')}</span> ปี</div>
+        </div>
+        <div class="mb-1">
+          ที่อยู่ตามทะเบียนบ้าน: <span class="field-dot" style="min-width: 90%;">${esc(d['Address'] || '-')}</span>
+          &nbsp; โทร <span class="field-dot">${esc(d['Phone'] || '-')}</span>
+        </div>
+        <div class="row g-1 mt-1">
+          <div class="col-7">ชื่อ-สกุลบิดา: <span class="field-dot" style="min-width:150px;">${esc(d['Father Name'] || '-')}</span></div>
+          <div class="col-5">สถานภาพ: <span class="field-dot">${esc(d['Father Status'] || '-')}</span> &nbsp; อาชีพ: <span class="field-dot">${esc(d['Father Occupation'] || '-')}</span></div>
+          <div class="col-7">เลขบัตร ปชช. บิดา: <span class="field-dot">${esc(d['Father ID Card'] || '-')}</span></div>
+          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Father Phone'] || '-')}</span></div>
+
+          <div class="col-7 mt-1">ชื่อ-สกุลมารดา: <span class="field-dot" style="min-width:150px;">${esc(d['Mother Name'] || '-')}</span></div>
+          <div class="col-5 mt-1">สถานภาพ: <span class="field-dot">${esc(d['Mother Status'] || '-')}</span> &nbsp; อาชีพ: <span class="field-dot">${esc(d['Mother Occupation'] || '-')}</span></div>
+          <div class="col-7">เลขบัตร ปชช. มารดา: <span class="field-dot">${esc(d['Mother ID Card'] || '-')}</span></div>
+          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Mother Phone'] || '-')}</span></div>
+
+          <div class="col-7 mt-1">ชื่อ-สกุลผู้ปกครอง: <span class="field-dot" style="min-width:150px;">${esc(d['Guardian Name'] || '-')}</span></div>
+          <div class="col-5 mt-1">สถานภาพ: <span class="field-dot">${esc(d['Guardian Status'] || '-')}</span> &nbsp; เกี่ยวข้องเป็น: <span class="field-dot">${esc(d['Guardian Relation'] || '-')}</span></div>
+          <div class="col-7">เลขบัตร ปชช. ผู้ปกครอง: <span class="field-dot">${esc(d['Guardian ID Card'] || '-')}</span></div>
+          <div class="col-5">เบอร์โทรศัพท์: <span class="field-dot">${esc(d['Guardian Phone'] || '-')}</span></div>
+        </div>
+      </div>
+
+      <div class="section-head mt-2"><i class="bi bi-book-half me-1"></i>ประวัติการศึกษา</div>
+      <div style="padding-left: 8px;">
+        <div>สำเร็จการศึกษาชั้นสูงสุดจากโรงเรียนเดิม: <span class="field-dot fw-bold" style="min-width:220px;">${esc(d['Prev School'] || '-')}</span>
+        &nbsp; อำเภอ <span class="field-dot">${esc(d['Prev School District'] || '-')}</span>
+        &nbsp; จังหวัด <span class="field-dot">${esc(d['Prev School Province'] || '-')}</span>
+        &nbsp; เกรดเฉลี่ย (GPAX) <span class="field-dot">${esc(d['GPAX'] || '-')}</span></div>
+      </div>
+
+      <div class="row g-2 mt-2">
+        <div class="col-5">
+          <div class="official-box" style="font-size:11.5px; height: 100%;">
+            <div class="fw-bold mb-1"><i class="bi bi-check2-square me-1"></i>หลักฐานการสมัคร (สำหรับเจ้าหน้าที่)</div>
+            <div><span class="check-box"></span> 1. รูปถ่าย 1 หรือ 2 นิ้ว</div>
+            <div><span class="check-box"></span> 2. สำเนาบัตรประชาชน/สูติบัตรนักเรียน 1 ฉบับ</div>
+            <div><span class="check-box"></span> 3. สำเนาทะเบียนบ้านนักเรียน 1 ฉบับ</div>
+            <div><span class="check-box"></span> 4. ระเบียนแสดงผลการเรียน (ปพ.1) พร้อมฉบับจริง</div>
+            <div><span class="check-box"></span> 5. สำเนาบัตร ปชช. และทะเบียนบ้านผู้ปกครอง</div>
+            <div><span class="check-box"></span> 6. อื่นๆ ................................................................</div>
+            <div class="mt-2 pt-1 border-top">
+              สรุปหลักฐานปรากฏว่า : ( &nbsp; ) เรียบร้อย &nbsp; ( &nbsp; ) ไม่เรียบร้อย<br>
+              ลงชื่อ..................................................เจ้าหน้าที่รับสมัคร
+            </div>
+          </div>
+        </div>
+        <div class="col-7">
+          <div class="border rounded p-2 text-center d-flex flex-column justify-content-between" style="height: 100%; font-size:12px;">
+            <div class="text-start">
+              ข้าพเจ้าขอรับรองว่าข้อความในใบสมัครนี้เป็นความจริงทุกประการ และข้าพเจ้ายินยอมปฏิบัติตามระเบียบข้อบังคับของโรงเรียนทุกประการ 
+              หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทางโรงเรียนถอนสภาพจากการเป็นนักเรียน ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จากโรงเรียนทั้งสิ้น
+            </div>
+            <div class="my-2">
+              ลงชื่อ ................................................................ ผู้สมัคร<br>
+              ( <span class="field-dot" style="min-width:160px;">${esc(d['Full Name'])}</span> )<br>
+              วันที่ ........... เดือน .......................... พ.ศ. ...............
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-muted small">
+        <div><b>ด้านหน้า</b></div>
+        <div><i class="bi bi-globe me-1"></i>fb.me/iwf.ac.th</div>
+        <div><i class="bi bi-telephone me-1"></i>074-894-168</div>
+      </div>
+    </div>
+
+    <!-- ========== ด้านหลัง (Page 2) ========== -->
+    <div class="print-page">
+      <div class="text-center my-2">
+        <div style="font-size: 28px; color: #16a34a;"><i class="bi bi-mortarboard-fill"></i></div>
+        <div class="print-title" style="background:#dcfce7; display:inline-block; padding: 4px 25px; border-radius: 20px; border: 1px solid #16a34a;">
+          ใบมอบตัว (สำหรับผู้ปกครอง)
+        </div>
+      </div>
+
+      <div style="font-size: 13.5px; line-height: 1.6; margin-top: 15px;">
+        <div>ข้าพเจ้า (นาย/นาง/นางสาว) <span class="field-dot" style="min-width:200px;">${esc(d['Guardian Name'] || '...................................................')}</span>
+        เลขบัตรประจำตัวประชาชน <span class="field-dot" style="min-width:150px;">${esc(d['Guardian ID Card'] || '..........................................')}</span>
+        อาชีพ <span class="field-dot">${esc(d['Guardian Occupation'] || '..............................')}</span></div>
+        <div>ที่อยู่ <span class="field-dot" style="min-width:80%;">${esc(d['Guardian Address'] || d['Address'] || '........................................................................................................................................')}</span></div>
+        <div>เบอร์โทรศัพท์ <span class="field-dot" style="min-width:160px;">${esc(d['Guardian Phone'] || '...........................................')}</span></div>
+        <div class="mt-1">ข้าพเจ้าในฐานะผู้ปกครองของ (เด็กชาย/เด็กหญิง/นาย/นางสาว) <span class="field-dot fw-bold" style="min-width:200px;">${esc(d['Full Name'])}</span>
+        ซึ่งเกี่ยวข้องเป็น <span class="field-dot">${esc(d['Guardian Relation'] || 'ผู้ปกครอง')}</span> ให้สัญญาต่อโรงเรียนดังนี้ :</div>
+
+        <ol style="padding-left: 20px; margin-top: 8px;">
+          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนคัดชื่อบุตรของข้าพเจ้าออกจากโรงเรียน เมื่อบุตรของข้าพเจ้าประพฤติปฏิบัติผิดระเบียบของโรงเรียนอย่างร้ายแรง</li>
+          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนทำโทษเมื่อปรากฏว่าบุตรของข้าพเจ้าได้ประพฤติผิดระเบียบของโรงเรียน</li>
+          <li>ข้าพเจ้าจะตักเตือนบุตรของข้าพเจ้าให้มีความขยันหมั่นเพียรในการเรียนตลอดจนการปฏิบัติตนให้อยู่ในระเบียบวินัยและศีลธรรมอันดีงาม</li>
+          <li>ข้าพเจ้าจะส่งเสริมให้บุตรของข้าพเจ้าเล่าเรียนจนจบชั้นสูงสุดของโรงเรียน</li>
+          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนนำไปศึกษาหรือทัศนศึกษานอกสถานที่ได้</li>
+          <li>ข้าพเจ้ายินยอมมาพบเมื่อทางโรงเรียนเรียกให้มาพบ</li>
+          <li>ข้าพเจ้าขอมอบบุตรของข้าพเจ้าให้เป็นนักเรียนโรงเรียนนี้ตั้งแต่นี้เป็นต้นไป</li>
+        </ol>
+
+        <div class="mt-2">
+          ข้าพเจ้าได้อ่านสัญญาและยอมรับข้อตกลงข้างต้นนี้แล้ว หากมีกรณีใดๆ อันเป็นผลจากสัญญานี้ ข้าพเจ้าไม่ถือเป็นกรณีนำไปฟ้องร้องในทางกฎหมาย
+        </div>
+
+        <div class="text-center my-3" style="float: right; width: 300px;">
+          ลงชื่อ ................................................................ ผู้ปกครอง<br>
+          ( <span class="field-dot" style="min-width:160px;">${esc(d['Guardian Name'] || '........................................')}</span> )<br>
+          วันที่ ........... เดือน .......................... พ.ศ. ...............
+        </div>
+        <div style="clear: both;"></div>
+
+        <div class="section-head mt-3 text-danger"><i class="bi bi-pencil-square me-1"></i>บันทึกความประพฤติ</div>
+        <table class="behavior-table">
+          <thead>
+            <tr style="background:#f8fafc; text-align:center;">
+              <th style="width: 20%;">วัน/เดือน/ปี</th>
+              <th style="width: 60%;">ข้อความ</th>
+              <th style="width: 20%;">ผู้บันทึก</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mt-5 pt-3 border-top text-muted small">
+        <div><b>ด้านหลัง</b></div>
+        <div>ระบบรับสมัครนักเรียนออนไลน์ Admission</div>
+      </div>
+    </div>`;
+
+  $('#printArea').html(html);
+  new bootstrap.Modal(document.getElementById('printModal')).show();
+}
+
+/* ================= Quill Editor + Paste Image Upload & Resize ================= */
+let quill = null, selectedImg = null;
+
+function initQuill() {
+  if (quill) return;
+  quill = new Quill('#nwEditor', {
+    theme: 'snow',
+    placeholder: 'พิมพ์เนื้อหาประกาศที่นี่... (สามารถ Paste วางรูปภาพได้เลย ระบบจะอัปโหลดอัตโนมัติ)',
+    modules: {
+      toolbar: {
+        container: [
+          [{ header: [1, 2, 3, false] }],
+          ['bold', 'italic', 'underline', 'strike'],
+          [{ color: [] }, { background: [] }],
+          [{ list: 'ordered' }, { list: 'bullet' }],
+          [{ align: [] }],
+          ['blockquote', 'link', 'image'],
+          ['clean']
+        ],
+        handlers: { image: selectAndUploadImage }
+      }
+    }
+  });
+
+  // ดักจับการ Paste รูปภาพลงใน Quill Editor
+  quill.root.addEventListener('paste', async (e) => {
+    const clipboardData = e.clipboardData || window.clipboardData;
+    if (!clipboardData || !clipboardData.items) return;
+
+    for (let i = 0; i < clipboardData.items.length; i++) {
+      const item = clipboardData.items[i];
+      if (item.type.indexOf('image') !== -1) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) {
+          await uploadAndInsertImage(file);
+        }
+      }
+    }
+  });
+
+  // คลิกที่รูปภาพใน Editor เพื่อเปิด Image Toolbar ปรับขนาด/จัดตำแหน่ง
+  quill.root.addEventListener('click', (e) => {
+    if (e.target && e.target.tagName === 'IMG') {
+      selectImage(e.target);
+    } else {
+      deselectImage();
+    }
+  });
+}
+
+function selectImage(img) {
+  deselectImage();
+  selectedImg = img;
+  $(img).addClass('selected-img');
+  $('#imgToolbar').css('display', 'flex');
+}
+function deselectImage() {
+  if (selectedImg) {
+    $(selectedImg).removeClass('selected-img');
+    selectedImg = null;
+  }
+  $('#imgToolbar').hide();
+}
+function setImgAlign(align) {
+  if (!selectedImg) return;
+  if (align === 'center') {
+    $(selectedImg).css({ display: 'block', margin: '10px auto' });
+  } else if (align === 'right') {
+    $(selectedImg).css({ display: 'block', margin: '10px 0 10px auto' });
+  } else {
+    $(selectedImg).css({ display: 'block', margin: '10px auto 10px 0' });
+  }
+}
+function setImgWidth(w) {
+  if (!selectedImg) return;
+  $(selectedImg).css({ width: w, height: 'auto' });
+}
+
+async function uploadAndInsertImage(file) {
+  loading('กำลังอัปโหลดรูปภาพขึ้น Drive...');
+  try {
+    const compressed = await compressImage(file, 1400, 0.85);
+    const r = await adApi('uploadNewsImage', { imageData: compressed });
+    Swal.close();
+    if (!r.ok) return Swal.fire('ผิดพลาด', r.message || '', 'error');
+    const range = quill.getSelection(true) || { index: quill.getLength(), length: 0 };
+    quill.insertEmbed(range.index, 'image', r.url);
+    quill.setSelection(range.index + 1);
+  } catch (e) {
+    Swal.fire('ผิดพลาด', e.message, 'error');
+  }
+}
+
+function selectAndUploadImage() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    if (inp.files[0]) await uploadAndInsertImage(inp.files[0]);
+  };
+  inp.click();
+}
+
+let adNews = [];
+async function loadNewsAdmin() {
+  const r = await adApi('getNewsAdmin'); if (!r.ok) return;
+  adNews = r.items;
+  $('#nwCat').html(r.categories.map(c => `<option>${esc(c)}</option>`).join(''));
+  $('#nwBody').html(adNews.length ? adNews.map(n => `<tr><td><b>${n.pinned ? '<i class="bi bi-pin-angle-fill text-danger"></i> ' : ''}${esc(n.title)}</b></td><td><small>${esc(n.category)}</small></td><td><small>${fmtDate(n.created)}</small></td><td>${n.views}</td>
+    <td><span class="badge ${n.published ? 'bg-success' : 'bg-secondary'}">${n.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
+    <td class="text-nowrap"><div class="btn-group btn-group-sm">
+      <a class="btn btn-info text-white" target="_blank" href="${esc(newsUrl(n.id))}" title="เปิดหน้าประกาศ"><i class="bi bi-box-arrow-up-right"></i></a>
+      <button class="btn btn-primary" onclick="openNewsEditor('${esc(n.id)}')"><i class="bi bi-pencil-square"></i></button>
+      <button class="btn btn-warning" onclick="togglePub('${esc(n.id)}',${!n.published})" title="เผยแพร่/ซ่อน"><i class="bi bi-${n.published ? 'eye-slash' : 'eye'}"></i></button>
+      <button class="btn btn-dark" onclick="delNews('${esc(n.id)}')"><i class="bi bi-trash"></i></button></div></td></tr>`).join('')
+    : '<tr><td colspan="6" class="text-center text-muted py-3">ยังไม่มีประกาศ</td></tr>');
+}
+async function openNewsEditor(id) {
+  initQuill();
+  deselectImage();
+  if (!$('#nwCat').children().length) await loadNewsAdmin();
+  $('#nwId').val(id || ''); $('#nwModalTitle').text(id ? 'แก้ไขประกาศ' : 'เขียนประกาศใหม่');
+  let n = { title: '', category: NEWS_CATS_DEFAULT(), summary: '', cover: '', attachment: '', content: '', published: true, pinned: false };
+  if (id) { loading('กำลังโหลด...'); const r = await adApi('getNews', { id }); Swal.close(); if (!r.ok) return Swal.fire('ผิดพลาด', r.message, 'error'); n = r.item; }
+  $('#nwTitle').val(n.title); $('#nwCat').val(n.category); $('#nwSummary').val(n.summary); $('#nwCover').val(n.cover); $('#nwAttach').val(n.attachment);
+  $('#nwPub').prop('checked', n.published); $('#nwPin').prop('checked', n.pinned); $('#nwCoverFile').val('');
+  quill.root.innerHTML = sanitizeHtml(n.content);
+  new bootstrap.Modal(document.getElementById('newsModal')).show();
+}
+const NEWS_CATS_DEFAULT = () => $('#nwCat option').last().val();
+
+async function uploadCover(el) {
+  if (!el.files[0]) return;
+  loading('กำลังอัปโหลดรูปปก...');
+  try { const r = await adApi('uploadNewsImage', { imageData: await compressImage(el.files[0], 1400, 0.85) }); Swal.close(); if (r.ok) $('#nwCover').val(r.url); else Swal.fire('ผิดพลาด', r.message, 'error'); }
+  catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
+}
+async function saveNews() {
+  deselectImage();
+  const empty = quill.getText().trim() === '' && !quill.root.querySelector('img');
+  if (!$('#nwTitle').val().trim()) return Swal.fire('เตือน', 'กรุณากรอกหัวข้อ', 'warning');
+  const data = { title: $('#nwTitle').val(), category: $('#nwCat').val(), summary: $('#nwSummary').val(), cover: $('#nwCover').val().trim(), attachment: $('#nwAttach').val().trim(),
+    content: empty ? '' : quill.root.innerHTML, published: $('#nwPub').is(':checked'), pinned: $('#nwPin').is(':checked') };
+  loading('กำลังบันทึก...');
+  const r = await adApi('saveNews', { id: $('#nwId').val(), data });
+  await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: r.ok ? 1500 : undefined });
+  if (r.ok) { bootstrap.Modal.getInstance(document.getElementById('newsModal')).hide(); loadNewsAdmin(); loadNews(); }
+}
+async function togglePub(id, pub) { const r = await adApi('saveNews', { id, data: { published: pub } }); if (!r.ok) Swal.fire('ผิดพลาด', r.message, 'error'); loadNewsAdmin(); loadNews(); }
+function delNews(id) {
+  Swal.fire({ title: 'ลบประกาศนี้?', text: 'ลบแล้วกู้คืนไม่ได้', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33' }).then(async res => {
+    if (!res.isConfirmed) return;
+    const r = await adApi('deleteNews', { id }); if (!r.ok) Swal.fire('ผิดพลาด', r.message, 'error');
+    loadNewsAdmin(); loadNews();
+  });
+}
+
+/* ---- Edit modal ---- */
 const PL = [['Name','ชื่อ-นามสกุล'],['ID Card','เลขบัตรประชาชน'],['Status','สถานภาพ'],['Address','ที่อยู่'],['Phone','เบอร์โทร'],['Occupation','อาชีพ'],['Income','รายได้ต่อปี (บาท)']];
 const EDIT_SECTIONS = [
   { t: 'ข้อมูลนักเรียน', f: [['Full Name','ชื่อ-นามสกุล'],['Level','ระดับชั้น','level'],['Phone','เบอร์โทรศัพท์'],['GPAX','เกรดเฉลี่ย (GPAX)'],['Birth Date','วันเกิด (วว/ดด/พ.ศ.)'],['Source','ช่องทางที่ทราบข่าว'],['Address','ที่อยู่','area'],['Recommender','ผู้แนะนำ']] },
@@ -859,7 +1435,7 @@ function delBanner(row) {
   });
 }
 
-/* ================= บัตรสอบ ================= */
+/* ================= บัตรสอบ Canvas ================= */
 CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
   if (typeof r === 'number') r = { tl: r, tr: r, bl: r, br: r };
   this.beginPath(); this.moveTo(x + r.tl, y); this.lineTo(x + w - r.tr, y); this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
@@ -895,9 +1471,10 @@ function exportToExcel() {
   const lv = currentLevelFilter === 'all' ? 'ทุกระดับชั้น' : currentLevelFilter;
   XLSX.writeFile(wb, `รายชื่อผู้สมัคร_${currYear}_${lv}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
-/* ================= เส้นทาง URL (/news/<id>) ================= */
+
+/* ================= เส้นทาง URL ================= */
 const SITE_URL = 'https://mutecc.github.io/iwf.admission/';
-const BASE = new URL(SITE_URL).pathname;          // /iwf.admission/
+const BASE = new URL(SITE_URL).pathname;
 function setUrl(p) { if (location.pathname !== p) history.pushState(null, '', p); }
 function route() {
   const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : '';
@@ -912,10 +1489,9 @@ const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม�
 function parseDt(s) { const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/); return m ? { y: +m[1] + 543, mo: +m[2] - 1, d: +m[3], hh: m[4], mm: m[5] } : null; }
 function fmtDate(s) { const p = parseDt(s); return p ? `${p.d} ${TH_M[p.mo]} ${p.y}` : ''; }
 function fmtDateTime(s) { const p = parseDt(s); return p ? `${p.d} ${TH_M[p.mo]} ${p.y}${p.hh ? ` เวลา ${p.hh}:${p.mm} น.` : ''}` : ''; }
-const toMs = s => Date.parse(String(s).slice(0, 16) + ':00+07:00');
 const levelName = v => (LEVELS.find(l => l[0] === v) || [v, v])[1];
 
-/* ================= รอบรับสมัคร (หน้าหลัก + ฟอร์ม) ================= */
+/* ================= รอบรับสมัคร ================= */
 let ROUNDS = [], ROUND_OFFSET = 0, roundSig = '';
 async function loadRounds() {
   const r = await api('getRounds');
@@ -950,7 +1526,6 @@ function renderRounds(now) {
     <td>${r.levels.length ? r.levels.map(l => `<span class="badge bg-light text-dark border me-1">${esc(levelName(l))}</span>`).join('') : '<span class="text-muted">ทุกระดับชั้น</span>'}</td>
     <td>${badge[roundState(r, now)]}</td></tr>`).join(''));
 }
-// ฟอร์มสมัคร: แสดงเฉพาะระดับชั้นที่เปิดรับตอนนี้ ถ้าไม่มีรอบเปิดอยู่ให้ปิดปุ่มส่ง
 function applyRoundsToForm() {
   const now = Date.now() + ROUND_OFFSET, cur = $('#level').val();
   let allowed = LEVELS.map(l => l[0]), closed = false, msg = '';
@@ -1000,12 +1575,13 @@ function sanitizeHtml(html) {
   doc.body.querySelectorAll('*').forEach(el => {
     [...el.attributes].forEach(a => {
       const n = a.name.toLowerCase(), v = a.value.trim();
-      if (n.startsWith('on') || (['href', 'src'].includes(n) && !/^(https?:|mailto:|tel:)/i.test(v)) || (n === 'style' && /url\(|expression|javascript/i.test(v))) el.removeAttribute(a.name);
+      if (n.startsWith('on') || (['href', 'src'].includes(n) && !/^(https?:|data:image\/|mailto:|tel:)/i.test(v))) el.removeAttribute(a.name);
     });
     if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
   });
   return doc.body.innerHTML;
 }
+
 async function openNews(id, push = true) {
   showView('newsdetail'); if (push) setUrl(BASE + 'news/' + id);
   $('#ndBody').html('<div class="text-center text-muted py-5">กำลังโหลด...</div>');
@@ -1033,7 +1609,6 @@ async function openNews(id, push = true) {
 function copyNewsLink(u) { (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'คัดลอกลิงก์แล้ว', showConfirmButton: false, timer: 1500 })).catch(() => prompt('คัดลอกลิงก์นี้', u)); }
 
 /* ================= Admin: รอบรับสมัคร ================= */
-$('#rdLevels').html(LEVELS.map((l, i) => `<div class="col-md-6"><div class="form-check"><input class="form-check-input rd-lv" type="checkbox" id="rdl${i}" value="${esc(l[0])}"><label class="form-check-label small" for="rdl${i}">${esc(l[1])}</label></div></div>`).join(''));
 let adRounds = [];
 function resetRoundForm() { $('#rdRow,#rdName,#rdOpen,#rdClose,#rdNote').val(''); $('.rd-lv').prop('checked', false); $('#rdFormTitle').html('<i class="bi bi-plus-circle me-1"></i>เพิ่มรอบรับสมัคร'); }
 async function loadRoundsAdmin() {
@@ -1065,78 +1640,7 @@ function delRound(row) {
   });
 }
 
-/* ================= Admin: ข่าวประกาศ (editor แบบ Blogspot ด้วย Quill) ================= */
-let quill = null;
-function initQuill() {
-  if (quill) return;
-  quill = new Quill('#nwEditor', { theme: 'snow', placeholder: 'พิมพ์เนื้อหาประกาศที่นี่...', modules: { toolbar: {
-    container: [[{ header: [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ color: [] }, { background: [] }], [{ list: 'ordered' }, { list: 'bullet' }], [{ align: [] }], ['blockquote', 'link', 'image'], ['clean']],
-    handlers: { image: () => {
-      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-      inp.onchange = async () => {
-        if (!inp.files[0]) return;
-        loading('กำลังอัปโหลดรูป...');
-        try {
-          const r = await adApi('uploadNewsImage', { imageData: await compressImage(inp.files[0], 1400, 0.85) });
-          Swal.close();
-          if (!r.ok) return Swal.fire('ผิดพลาด', r.message || '', 'error');
-          const range = quill.getSelection(true); quill.insertEmbed(range.index, 'image', r.url); quill.setSelection(range.index + 1);
-        } catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
-      }; inp.click();
-    } } } } });
-}
-let adNews = [];
-async function loadNewsAdmin() {
-  const r = await adApi('getNewsAdmin'); if (!r.ok) return;
-  adNews = r.items;
-  $('#nwCat').html(r.categories.map(c => `<option>${esc(c)}</option>`).join(''));
-  $('#nwBody').html(adNews.length ? adNews.map(n => `<tr><td><b>${n.pinned ? '<i class="bi bi-pin-angle-fill text-danger"></i> ' : ''}${esc(n.title)}</b></td><td><small>${esc(n.category)}</small></td><td><small>${fmtDate(n.created)}</small></td><td>${n.views}</td>
-    <td><span class="badge ${n.published ? 'bg-success' : 'bg-secondary'}">${n.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
-    <td class="text-nowrap"><div class="btn-group btn-group-sm">
-      <a class="btn btn-info text-white" target="_blank" href="${esc(newsUrl(n.id))}" title="เปิดหน้าประกาศ"><i class="bi bi-box-arrow-up-right"></i></a>
-      <button class="btn btn-primary" onclick="openNewsEditor('${esc(n.id)}')"><i class="bi bi-pencil-square"></i></button>
-      <button class="btn btn-warning" onclick="togglePub('${esc(n.id)}',${!n.published})" title="เผยแพร่/ซ่อน"><i class="bi bi-${n.published ? 'eye-slash' : 'eye'}"></i></button>
-      <button class="btn btn-dark" onclick="delNews('${esc(n.id)}')"><i class="bi bi-trash"></i></button></div></td></tr>`).join('')
-    : '<tr><td colspan="6" class="text-center text-muted py-3">ยังไม่มีประกาศ</td></tr>');
-}
-async function openNewsEditor(id) {
-  initQuill();
-  if (!$('#nwCat').children().length) await loadNewsAdmin();
-  $('#nwId').val(id || ''); $('#nwModalTitle').text(id ? 'แก้ไขประกาศ' : 'เขียนประกาศใหม่');
-  let n = { title: '', category: NEWS_CATS_DEFAULT(), summary: '', cover: '', attachment: '', content: '', published: true, pinned: false };
-  if (id) { loading('กำลังโหลด...'); const r = await adApi('getNews', { id }); Swal.close(); if (!r.ok) return Swal.fire('ผิดพลาด', r.message, 'error'); n = r.item; }
-  $('#nwTitle').val(n.title); $('#nwCat').val(n.category); $('#nwSummary').val(n.summary); $('#nwCover').val(n.cover); $('#nwAttach').val(n.attachment);
-  $('#nwPub').prop('checked', n.published); $('#nwPin').prop('checked', n.pinned); $('#nwCoverFile').val('');
-  quill.root.innerHTML = sanitizeHtml(n.content);
-  new bootstrap.Modal(document.getElementById('newsModal')).show();
-}
-const NEWS_CATS_DEFAULT = () => $('#nwCat option').last().val();
-async function uploadCover(el) {
-  if (!el.files[0]) return;
-  loading('กำลังอัปโหลดรูปปก...');
-  try { const r = await adApi('uploadNewsImage', { imageData: await compressImage(el.files[0], 1400, 0.85) }); Swal.close(); if (r.ok) $('#nwCover').val(r.url); else Swal.fire('ผิดพลาด', r.message, 'error'); }
-  catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
-}
-async function saveNews() {
-  const empty = quill.getText().trim() === '' && !quill.root.querySelector('img');
-  if (!$('#nwTitle').val().trim()) return Swal.fire('เตือน', 'กรุณากรอกหัวข้อ', 'warning');
-  const data = { title: $('#nwTitle').val(), category: $('#nwCat').val(), summary: $('#nwSummary').val(), cover: $('#nwCover').val().trim(), attachment: $('#nwAttach').val().trim(),
-    content: empty ? '' : quill.root.innerHTML, published: $('#nwPub').is(':checked'), pinned: $('#nwPin').is(':checked') };
-  loading('กำลังบันทึก...');
-  const r = await adApi('saveNews', { id: $('#nwId').val(), data });
-  await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: r.ok ? 1500 : undefined });
-  if (r.ok) { bootstrap.Modal.getInstance(document.getElementById('newsModal')).hide(); loadNewsAdmin(); loadNews(); }
-}
-async function togglePub(id, pub) { const r = await adApi('saveNews', { id, data: { published: pub } }); if (!r.ok) Swal.fire('ผิดพลาด', r.message, 'error'); loadNewsAdmin(); loadNews(); }
-function delNews(id) {
-  Swal.fire({ title: 'ลบประกาศนี้?', text: 'ลบแล้วกู้คืนไม่ได้', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33' }).then(async res => {
-    if (!res.isConfirmed) return;
-    const r = await adApi('deleteNews', { id }); if (!r.ok) Swal.fire('ผิดพลาด', r.message, 'error');
-    loadNewsAdmin(); loadNews();
-  });
-}
-
-/* ===== ร่างอัตโนมัติ (เก็บในเบราว์เซอร์ของเครื่องนั้น) / โรงเรียนเดิม / สถานภาพสมรส ===== */
+/* ===== ร่างอัตโนมัติ / โรงเรียนเดิม / สถานภาพสมรส ===== */
 const DRAFT_KEY = 'iwf_admission_draft_v1', IWF = { name: 'โรงเรียนอิสลามวิทยามูลนิธิ', dist: 'สะบ้าย้อย', prov: 'สงขลา' };
 let lastPST = 'other', draftTimer = null;
 
