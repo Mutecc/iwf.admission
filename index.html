@@ -1,1 +1,737 @@
-<h1> hello </h1>
+/**
+ * ระบบรับสมัครนักเรียนออนไลน์ (Backend: Code.gs) — โหมด API สำหรับหน้าเว็บที่โฮสต์บน GitHub Pages
+ * ฟีเจอร์: ชีทรายปีการศึกษาอัตโนมัติ, ข้อมูลบิดา/มารดา/ผู้ปกครอง, โรงเรียนเดิม, OCR บัตรประชาชน, จัดการแบนเนอร์
+ *
+ * ตั้งค่า OCR (เลือกอย่างใดอย่างหนึ่ง):
+ *  A) Google Cloud Vision (แม่นกว่า — แบบเดียวกับโปรเจกต์อ้างอิง): Project Settings > Script properties
+ *     เพิ่ม VISION_API_KEY = <API key ของโปรเจกต์ที่เปิด Cloud Vision API>
+ *  B) ไม่ต้องมี key: เปิด Services > Drive API (เวอร์ชัน v2) แล้วระบบจะใช้ OCR ของ Google Drive แทน
+ * เลือกปีการศึกษาเอง (ไม่บังคับ): Script property ACADEMIC_YEAR = 2570  หรือใส่ในค่าคงที่ด้านล่าง
+ */
+
+const ADMIN_PASSWORD = "IWFMUTEC2025";                          // ** รหัสผ่านแอดมิน **
+const FOLDER_ID = "1u-EvLF9IfEp1wg3le0LQnPRRnW3NpQp8";          // ** ID โฟลเดอร์ Google Drive **
+const ACADEMIC_YEAR_OVERRIDE = "";                              // เว้นว่าง = คำนวณอัตโนมัติ
+const SHEET_PREFIX = "Applications_";                           // ชื่อชีท = Applications_<ปี พ.ศ.>
+const MAX_OCR_PER_DAY = 500;                                    // กันการใช้ OCR เกินโควตา/ถูกโจมตี
+
+const LEVEL_CODES = {
+  "อนุบาล": "ANB", "ประถม": "PTM", "ม.ต้น": "MT", "ม.ปลาย": "MP",
+  "ห้องกีฬาม.ต้น": "ISP-MT", "ห้องกีฬาม.ปลาย": "ISP-MP",
+  "ห้องพิเศษม.ต้น": "QCP", "ห้องพิเศษม.ปลาย": "UP",
+  "ปวช.สาขาอุตสาหกรรมดิจิทัลและเทคโนโลยีสารสนเทศ": "MUTEC"
+};
+
+// ---------- หัวคอลัมน์ของชีทปีการศึกษาใหม่ ----------
+const PERSON_FIELDS = ['Name', 'ID Card', 'Status', 'Address', 'Phone', 'Occupation', 'Income'];
+const HEADERS = [
+  'Timestamp', 'ID Card', 'Full Name', 'Level', 'Photo Link', 'Slip Link', 'Status', 'Exam ID', 'Remark',
+  'Source', 'Recommender', 'Phone', 'GPAX', 'Address',
+  'Birth Date', 'Prev School', 'Prev School District', 'Prev School Province', 'Parents Marital Status'
+].concat(PERSON_FIELDS.map(f => 'Father ' + f))
+ .concat(PERSON_FIELDS.map(f => 'Mother ' + f))
+ .concat(['Guardian Relation'])
+ .concat(PERSON_FIELDS.map(f => 'Guardian ' + f));
+const COL = {};
+HEADERS.forEach((h, i) => COL[h] = i + 1);
+
+// คอลัมน์ที่แอดมินแก้ไขได้
+const NON_EDITABLE = ['Timestamp', 'ID Card', 'Photo Link', 'Slip Link', 'Status', 'Exam ID', 'Remark'];
+const EDITABLE = HEADERS.filter(h => NON_EDITABLE.indexOf(h) === -1);
+
+const ROUTES = {
+  getConfig: api_getConfig, getBanners: api_getBanners, processForm: api_processForm,
+  checkStatus: api_checkStatus, uploadSlipOnly: api_uploadSlipOnly, ocrIdCard: api_ocrIdCard,
+  getAdminData: api_getAdminData, getStudentData: api_getStudentData, updateStatus: api_updateStatus,
+  updateStudentInfo: api_updateStudentInfo, deleteRow: api_deleteRow,
+  getBannersAdmin: api_getBannersAdmin, addBanner: api_addBanner,
+  deleteBanner: api_deleteBanner, moveBanner: api_moveBanner,
+  getRounds: api_getRounds, saveRound: api_saveRound, deleteRound: api_deleteRound,
+  getNewsList: api_getNewsList, getNews: api_getNews, getNewsAdmin: api_getNewsAdmin,
+  saveNews: api_saveNews, deleteNews: api_deleteNews, uploadNewsImage: api_uploadNewsImage
+};
+
+// ---------- Entry points ----------
+function doGet() {
+  return json_({ ok: true, service: 'admission-api', year: getAcademicYear_() });
+}
+
+function doPost(e) {
+  let result;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const fn = ROUTES[req.action];
+    if (!fn) throw new Error('Unknown action');
+    result = fn(req);
+  } catch (err) {
+    result = { ok: false, message: '❌ ผิดพลาด: ' + err.message };
+  }
+  return json_(result);
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function unauthorized_() { return { ok: false, code: 401, message: 'รหัสผ่านไม่ถูกต้อง' }; }
+function isAdmin_(req) { return req.pass === ADMIN_PASSWORD; }
+
+// ---------- ปีการศึกษา / ชีท ----------
+function getAcademicYear_() {
+  const p = PropertiesService.getScriptProperties().getProperty('ACADEMIC_YEAR');
+  if (p) return String(p);
+  if (ACADEMIC_YEAR_OVERRIDE) return String(ACADEMIC_YEAR_OVERRIDE);
+  const now = new Date();
+  const be = now.getFullYear() + 543;
+  return String(now.getMonth() >= 4 ? be + 1 : be); // พ.ค.-ธ.ค. = รับสมัครปีการศึกษาถัดไป
+}
+
+function getYearSheet_(year, create) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const name = SHEET_PREFIX + year;
+  let sh = ss.getSheetByName(name);
+  if (!sh && create) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS])
+      .setBackground('#2563eb').setFontColor('white').setFontWeight('bold');
+    sh.setFrozenRows(1);
+    textFormatRow_(sh, 2, sh.getMaxRows() - 1);
+  }
+  return sh;
+}
+
+function textFormatRow_(sh, startRow, numRows) {
+  HEADERS.forEach((h, i) => {
+    if (/ID Card|Phone|Birth Date/.test(h)) sh.getRange(startRow, i + 1, numRows, 1).setNumberFormat('@');
+  });
+}
+
+function listYears_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets()
+    .map(s => s.getName())
+    .filter(n => n.indexOf(SHEET_PREFIX) === 0)
+    .map(n => n.substring(SHEET_PREFIX.length))
+    .sort().reverse();
+}
+
+function findApplicant_(idCard) {
+  const id = String(idCard).trim();
+  const years = listYears_();
+  for (let k = 0; k < years.length; k++) {
+    const sh = getYearSheet_(years[k], false);
+    if (!sh || sh.getLastRow() < 2) continue;
+    const ids = sh.getRange(2, COL['ID Card'], sh.getLastRow() - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]).trim() === id) return { sheet: sh, row: i + 2, year: years[k] };
+    }
+  }
+  return null;
+}
+
+function adminSheetRow_(req) {
+  const year = req.year || getAcademicYear_();
+  const sh = getYearSheet_(year, false);
+  const row = Number(req.rowIndex);
+  if (!sh || !(row >= 2 && row <= sh.getLastRow())) throw new Error('ไม่พบแถวข้อมูล');
+  return { sheet: sh, row: row, year: year };
+}
+
+// ---------- Helpers ----------
+function safe_(v) {
+  v = (v === null || v === undefined) ? '' : String(v).trim();
+  return /^[=+\-@]./.test(v) ? "'" + v : v; // กัน formula injection
+}
+function digits_(v) { return String(v || '').replace(/\D/g, ''); }
+function isHttp_(u) { return /^https?:\/\//i.test(String(u || '')); }
+function driveImgUrl_(id) { return 'https://lh3.googleusercontent.com/d/' + id; }
+
+function parseDataUrl_(d) {
+  const m = String(d || '').match(/^data:([^;]+);base64,(.+)$/);
+  if (!m || m[1].indexOf('image/') !== 0) throw new Error('ไฟล์ภาพไม่ถูกต้อง');
+  return { mime: m[1], bytes: Utilities.base64Decode(m[2]) };
+}
+
+function saveImage_(folder, dataUrl, name, isPublic) {
+  const p = parseDataUrl_(dataUrl);
+  const file = folder.createFile(Utilities.newBlob(p.bytes, p.mime, name));
+  if (isPublic) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file;
+}
+
+function userFolder_(idCard) {
+  const main = DriveApp.getFolderById(FOLDER_ID);
+  const it = main.getFoldersByName(idCard);
+  return it.hasNext() ? it.next() : main.createFolder(idCard);
+}
+
+function thaiDate_(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? m[3] + '/' + m[2] + '/' + (Number(m[1]) + 543) : '';
+}
+
+function validThaiId_(id) {
+  if (!/^\d{13}$/.test(id)) return false;
+  let s = 0;
+  for (let i = 0; i < 12; i++) s += Number(id[i]) * (13 - i);
+  return (11 - (s % 11)) % 10 === Number(id[12]);
+}
+
+// ---------- Public API ----------
+function api_getConfig() {
+  return { ok: true, year: getAcademicYear_() };
+}
+
+function api_processForm(req) {
+  const f = req.data || {};
+  const idCard = digits_(f.idCard);
+  if (idCard.length !== 13) return { ok: false, message: '❌ เลขบัตรประชาชนต้องมี 13 หลัก' };
+  if (!String(f.fullName || '').trim()) return { ok: false, message: '❌ กรุณากรอกชื่อ-นามสกุล' };
+
+  const closed = roundsCheck_(f.level);
+  if (closed) return { ok: false, message: closed };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const year = getAcademicYear_();
+    const sh = getYearSheet_(year, true); // สร้างชีทปีใหม่พร้อมหัวแถวอัตโนมัติเมื่อมีผู้สมัครคนแรก
+
+    if (sh.getLastRow() >= 2) {
+      const ids = sh.getRange(2, COL['ID Card'], sh.getLastRow() - 1, 1).getValues();
+      if (ids.some(r => String(r[0]).trim() === idCard))
+        return { ok: false, message: '❌ เลขบัตรประชาชนนี้สมัครไว้แล้วในปีการศึกษา ' + year + ' กรุณาไปที่เมนู "สถานะ/บัตรสอบ"' };
+    }
+
+    let photoUrl = '';
+    if (f.studentPhotoData) {
+      const file = saveImage_(userFolder_(idCard), f.studentPhotoData, 'PHOTO_' + idCard, true);
+      photoUrl = driveImgUrl_(file.getId());
+    }
+
+    const rec = {
+      'Timestamp': new Date(), 'ID Card': idCard, 'Full Name': safe_(f.fullName), 'Level': safe_(f.level),
+      'Photo Link': photoUrl, 'Slip Link': '', 'Status': 'รอสลิปชำระเงิน', 'Exam ID': '', 'Remark': '',
+      'Source': safe_(f.source), 'Recommender': safe_(f.recommender), 'Phone': digits_(f.phone),
+      'GPAX': safe_(f.gpax), 'Address': safe_(f.address), 'Birth Date': thaiDate_(f.birthDate),
+      'Prev School': safe_(f.prevSchool), 'Prev School District': safe_(f.prevSchoolDistrict),
+      'Prev School Province': safe_(f.prevSchoolProvince), 'Parents Marital Status': safe_(f.parentsMarital)
+    };
+    [['Father', f.father], ['Mother', f.mother], ['Guardian', f.guardian]].forEach(pair => {
+      const p = pair[1] || {}, k = pair[0] + ' ';
+      rec[k + 'Name'] = safe_(p.name); rec[k + 'ID Card'] = digits_(p.id); rec[k + 'Status'] = safe_(p.status);
+      rec[k + 'Address'] = safe_(p.address); rec[k + 'Phone'] = digits_(p.phone);
+      rec[k + 'Occupation'] = safe_(p.job); rec[k + 'Income'] = p.income === '' || p.income == null ? '' : Number(p.income) || 0;
+    });
+    rec['Guardian Relation'] = safe_((f.guardian || {}).relation);
+
+    const row = sh.getLastRow() + 1;
+    textFormatRow_(sh, row, 1);
+    sh.getRange(row, 1, 1, HEADERS.length).setValues([HEADERS.map(h => rec[h] === undefined ? '' : rec[h])]);
+    SpreadsheetApp.flush();
+    return { ok: true, message: "✅ บันทึกข้อมูลสำเร็จ! กรุณาไปที่เมนู 'สถานะ/บัตรสอบ' เพื่อส่งสลิปยืนยัน" };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function api_checkStatus(req) {
+  const hit = findApplicant_(req.idCard);
+  if (!hit) return { ok: true, found: false };
+  const r = hit.sheet.getRange(hit.row, 1, 1, HEADERS.length).getValues()[0];
+  const g = h => r[COL[h] - 1];
+  return {
+    ok: true, found: true, year: hit.year,
+    fullName: g('Full Name'), level: g('Level'), photo: g('Photo Link'),
+    status: g('Status'), examId: g('Exam ID'), remark: g('Remark'),
+    canUpload: g('Status') === 'รอสลิปชำระเงิน'
+  };
+}
+
+function api_uploadSlipOnly(req) {
+  const idCard = String(req.idCard || '').trim();
+  const hit = findApplicant_(idCard);
+  if (!hit) return { ok: false, message: '❌ ไม่พบข้อมูลเลขบัตรประชาชนนี้' };
+  const file = saveImage_(userFolder_(idCard), req.slipData, 'SLIP_' + idCard, true);
+  hit.sheet.getRange(hit.row, COL['Slip Link']).setValue(file.getUrl());
+  hit.sheet.getRange(hit.row, COL['Status']).setValue('รอตรวจสอบ');
+  return { ok: true, message: '✅ อัปโหลดสลิปเรียบร้อยแล้ว เจ้าหน้าที่จะรีบดำเนินการตรวจสอบ' };
+}
+
+// ---------- แบนเนอร์ ----------
+function bannerSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Banners');
+  if (!sh) {
+    sh = ss.insertSheet('Banners');
+    sh.getRange(1, 1, 1, 3).setValues([['imageUrl', 'linkUrl', 'fileId']]).setFontWeight('bold');
+  }
+  return sh;
+}
+
+function api_getBanners() {
+  const sh = bannerSheet_();
+  if (sh.getLastRow() < 2) return { ok: true, banners: [] };
+  const d = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+  return { ok: true, banners: d.filter(r => isHttp_(r[0])).map(r => ({ imageUrl: r[0], linkUrl: isHttp_(r[1]) ? r[1] : '' })) };
+}
+
+function api_getBannersAdmin(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const sh = bannerSheet_();
+  if (sh.getLastRow() < 2) return { ok: true, banners: [] };
+  const d = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+  return { ok: true, banners: d.map((r, i) => ({ rowIndex: i + 2, imageUrl: r[0], linkUrl: r[1] })).filter(b => b.imageUrl) };
+}
+
+function api_addBanner(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  let imageUrl = '', fileId = '';
+  if (req.imageData) {
+    const main = DriveApp.getFolderById(FOLDER_ID);
+    const it = main.getFoldersByName('_Banners');
+    const folder = it.hasNext() ? it.next() : main.createFolder('_Banners');
+    const file = saveImage_(folder, req.imageData, 'BANNER_' + Date.now(), true);
+    fileId = file.getId();
+    imageUrl = driveImgUrl_(fileId);
+  } else if (isHttp_(req.imageUrl)) {
+    imageUrl = String(req.imageUrl).trim();
+  } else {
+    return { ok: false, message: 'กรุณาเลือกรูปภาพหรือใส่ลิงก์รูปภาพ (https://...)' };
+  }
+  const link = isHttp_(req.linkUrl) ? String(req.linkUrl).trim() : '';
+  bannerSheet_().appendRow([imageUrl, link, fileId]);
+  return { ok: true, message: 'เพิ่มแบนเนอร์เรียบร้อย' };
+}
+
+function api_deleteBanner(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const sh = bannerSheet_(), row = Number(req.rowIndex);
+  if (!(row >= 2 && row <= sh.getLastRow())) return { ok: false, message: 'ไม่พบแบนเนอร์' };
+  const fileId = sh.getRange(row, 3).getValue();
+  if (fileId) { try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) {} }
+  sh.deleteRow(row);
+  return { ok: true, message: 'ลบแบนเนอร์เรียบร้อย' };
+}
+
+function api_moveBanner(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const sh = bannerSheet_(), row = Number(req.rowIndex), to = req.dir === 'up' ? row - 1 : row + 1;
+  if (row < 2 || to < 2 || row > sh.getLastRow() || to > sh.getLastRow()) return { ok: true };
+  const a = sh.getRange(row, 1, 1, 3), b = sh.getRange(to, 1, 1, 3);
+  const av = a.getValues(), bv = b.getValues();
+  a.setValues(bv); b.setValues(av);
+  return { ok: true };
+}
+
+// ---------- Admin ----------
+function api_getAdminData(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const cur = getAcademicYear_();
+  const year = req.year || cur;
+  const years = listYears_();
+  if (years.indexOf(cur) === -1) years.unshift(cur);
+  const sh = getYearSheet_(year, false);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, year: year, years: years, data: [] };
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues();
+  const data = vals.map((r, i) => {
+    const g = h => String(r[COL[h] - 1] === undefined ? '' : r[COL[h] - 1]);
+    return {
+      rowIndex: i + 2, idCard: g('ID Card'), fullName: g('Full Name'), level: g('Level'),
+      photo: g('Photo Link'), slip: g('Slip Link'), status: g('Status'), examId: g('Exam ID'),
+      remark: g('Remark'), source: g('Source'), recommender: g('Recommender'), phone: g('Phone'),
+      prevSchool: g('Prev School'), guardianName: g('Guardian Name'), guardianPhone: g('Guardian Phone')
+    };
+  });
+  return { ok: true, year: year, years: years, data: data };
+}
+
+function api_getStudentData(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const t = adminSheetRow_(req);
+  const r = t.sheet.getRange(t.row, 1, 1, HEADERS.length).getValues()[0];
+  const rec = {};
+  HEADERS.forEach((h, i) => { rec[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], 'Asia/Bangkok', 'dd/MM/yyyy HH:mm') : String(r[i]); });
+  return { ok: true, record: rec };
+}
+
+function api_updateStatus(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const t = adminSheetRow_(req), sh = t.sheet, row = t.row;
+    const status = String(req.status || '');
+    sh.getRange(row, COL['Status']).setValue(status);
+    sh.getRange(row, COL['Remark']).setValue(safe_(req.remark));
+
+    if (status.indexOf('ตรวจสอบแล้ว') !== -1 && !sh.getRange(row, COL['Exam ID']).getValue()) {
+      const level = sh.getRange(row, COL['Level']).getValue();
+      const data = sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues();
+      let count = 0;
+      data.forEach(r => { if (r[COL['Level'] - 1] === level && r[COL['Exam ID'] - 1] !== '') count++; });
+      const prefix = LEVEL_CODES[level] || 'STU';
+      sh.getRange(row, COL['Exam ID']).setValue(prefix + '-' + String(count + 1).padStart(3, '0'));
+    }
+    return { ok: true, message: 'บันทึกเรียบร้อย' };
+  } finally { lock.releaseLock(); }
+}
+
+function api_updateStudentInfo(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const t = adminSheetRow_(req), sh = t.sheet, row = t.row;
+    const oldLevel = sh.getRange(row, COL['Level']).getValue();
+    const d = req.data || {};
+    Object.keys(d).forEach(h => {
+      if (EDITABLE.indexOf(h) === -1) return;
+      const c = sh.getRange(row, COL[h]);
+      if (/ID Card|Phone|Birth Date/.test(h)) c.setNumberFormat('@');
+      c.setValue(/Income$/.test(h) && d[h] !== '' ? Number(d[h]) || 0 : safe_(d[h]));
+    });
+    if (d['Level'] && oldLevel !== d['Level']) {
+      sh.getRange(row, COL['Exam ID']).setValue('');
+      reorderExamIds_(sh, oldLevel);
+      reorderExamIds_(sh, d['Level']);
+    }
+    return { ok: true, message: 'แก้ไขข้อมูลเรียบร้อยแล้ว' };
+  } finally { lock.releaseLock(); }
+}
+
+function api_deleteRow(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const t = adminSheetRow_(req);
+    const level = t.sheet.getRange(t.row, COL['Level']).getValue();
+    t.sheet.deleteRow(t.row);
+    reorderExamIds_(t.sheet, level);
+    return { ok: true, message: 'ลบข้อมูลและจัดเรียงเลขที่สอบใหม่เรียบร้อยแล้ว' };
+  } finally { lock.releaseLock(); }
+}
+
+function reorderExamIds_(sh, level) {
+  if (sh.getLastRow() < 2) return;
+  const data = sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues();
+  const prefix = LEVEL_CODES[level] || 'STU';
+  let count = 1;
+  data.forEach((r, i) => {
+    if (r[COL['Level'] - 1] === level && r[COL['Exam ID'] - 1] !== '') {
+      sh.getRange(i + 2, COL['Exam ID']).setValue(prefix + '-' + String(count++).padStart(3, '0'));
+    }
+  });
+}
+
+// ---------- OCR บัตรประชาชน ----------
+function api_ocrIdCard(req) {
+  checkOcrQuota_();
+  const p = parseDataUrl_(req.imageData);
+  const text = runOcr_(Utilities.newBlob(p.bytes, p.mime, 'idcard'));
+  return { ok: true, data: parseThaiId_(text) };
+}
+
+function checkOcrQuota_() {
+  const props = PropertiesService.getScriptProperties();
+  const k = 'ocr_' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd');
+  const n = Number(props.getProperty(k) || 0);
+  if (n >= MAX_OCR_PER_DAY) throw new Error('วันนี้ใช้งาน OCR ครบโควตาแล้ว กรุณากรอกข้อมูลด้วยตนเอง');
+  props.setProperty(k, String(n + 1));
+}
+
+function runOcr_(blob) {
+  const key = PropertiesService.getScriptProperties().getProperty('VISION_API_KEY');
+  if (key) return visionOcr_(blob, key);
+  return driveOcr_(blob);
+}
+
+// วิธีเดียวกับโปรเจกต์อ้างอิง: Google Vision API (DOCUMENT_TEXT_DETECTION) แล้วนำข้อความไป parse ด้วย regex
+function visionOcr_(blob, key) {
+  const res = UrlFetchApp.fetch('https://vision.googleapis.com/v1/images:annotate?key=' + encodeURIComponent(key), {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ requests: [{
+      image: { content: Utilities.base64Encode(blob.getBytes()) },
+      features: [{ type: 'DOCUMENT_TEXT_DETECTION' }],
+      imageContext: { languageHints: ['th', 'en'] }
+    }] })
+  });
+  const j = JSON.parse(res.getContentText());
+  if (res.getResponseCode() !== 200) throw new Error('Vision API: ' + ((j.error && j.error.message) || res.getResponseCode()));
+  const r = j.responses && j.responses[0];
+  if (r && r.error) throw new Error('Vision API: ' + r.error.message);
+  return (r && r.fullTextAnnotation && r.fullTextAnnotation.text) || '';
+}
+
+// ทางเลือกที่ไม่ต้องมี API key: OCR ของ Google Drive (ต้องเปิด Advanced Service "Drive API")
+// แนะนำ Drive API เวอร์ชัน v3 (v2 ใช้การแปลงไฟล์ตรง ๆ ไม่ได้แล้วในบางบัญชี)
+function driveOcr_(blob) {
+  if (typeof Drive === 'undefined' || !Drive.Files)
+    throw new Error('ยังไม่ได้ตั้งค่า OCR (เพิ่ม VISION_API_KEY หรือเปิด Services > Drive API)');
+  const title = 'ocr_tmp_' + Date.now();
+  let f;
+  if (Drive.Files.create) { // Drive API v3
+    f = Drive.Files.create({ name: title, mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'th' });
+  } else {                  // Drive API v2
+    f = Drive.Files.insert({ title: title, mimeType: blob.getContentType() }, blob, { ocr: true, ocrLanguage: 'th', convert: true });
+  }
+  try { return DocumentApp.openById(f.id).getBody().getText(); }
+  finally { try { Drive.Files.remove(f.id); } catch (e) {} }
+}
+
+function parseThaiId_(raw) {
+  const text = String(raw || '').replace(/\r/g, '');
+  const flat = text.replace(/[ \t\u00a0]+/g, ' ');
+  const out = { idCard: '', idValid: false, prefix: '', fullName: '', birthISO: '',
+    address: { house: '', subdistrict: '', district: '', province: '', full: '' }, raw: text };
+
+  // 1) เลขประจำตัวประชาชน 13 หลัก (ตรวจ checksum)
+  const idRe = /(\d)[\s-]?(\d{4})[\s-]?(\d{5})[\s-]?(\d{2})[\s-]?(\d)/g;
+  let m, first = '';
+  while ((m = idRe.exec(flat)) !== null) {
+    const id = m.slice(1).join('');
+    if (!first) first = id;
+    if (validThaiId_(id)) { out.idCard = id; out.idValid = true; break; }
+  }
+  if (!out.idCard) out.idCard = first;
+
+  // 2) ชื่อ-นามสกุล (ภาษาไทย)
+  const PRE = '(นางสาว|น\\.ส\\.|นาง|นาย|เด็กชาย|เด็กหญิง|ด\\.ช\\.|ด\\.ญ\\.)';
+  const norm = { 'น.ส.': 'นางสาว', 'ด.ช.': 'เด็กชาย', 'ด.ญ.': 'เด็กหญิง' };
+  const nm = flat.match(/ชื่อ\s*ตัว\s*และ\s*ชื่อ\s*สกุล\s*:?\s*([^\n]+)/);
+  let line = nm ? nm[1] : '';
+  if (!line) {
+    const m2 = flat.match(new RegExp('(?:^|\\n)\\s*(' + PRE + '[^\\n]+)'));
+    if (m2) line = m2[1];
+  }
+  line = line.replace(/\s*[A-Za-z].*$/, '').trim();
+  const pm = line.match(new RegExp('^' + PRE + '\\s*(.*)$'));
+  if (pm) {
+    out.prefix = norm[pm[1]] || pm[1];
+    out.fullName = (out.prefix + ' ' + pm[2]).trim();
+  } else {
+    out.fullName = line;
+  }
+
+  // 3) วันเกิด (พ.ศ. -> ISO ค.ศ.)
+  const MON = { 'มค': 1, 'กพ': 2, 'มีค': 3, 'เมย': 4, 'พค': 5, 'มิย': 6, 'กค': 7, 'สค': 8, 'กย': 9, 'ตค': 10, 'พย': 11, 'ธค': 12 };
+  const bi = flat.search(/เกิด\s*วัน/);
+  const seg = bi >= 0 ? flat.slice(bi) : flat;
+  const dm = seg.match(/(\d{1,2})\s*(ม\.?ค|ก\.?พ|มี\.?ค|เม\.?ย|พ\.?ค|มิ\.?ย|ก\.?ค|ส\.?ค|ก\.?ย|ต\.?ค|พ\.?ย|ธ\.?ค)\.?\s*(\d{4})/);
+  if (dm) {
+    const mo = MON[dm[2].replace(/\./g, '')];
+    let y = Number(dm[3]); if (y > 2400) y -= 543;
+    const d = Number(dm[1]);
+    if (mo && d >= 1 && d <= 31) out.birthISO = y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+
+  // 4) ที่อยู่
+  const am = flat.match(/ที่อยู่\s*:?\s*([\s\S]+?)(?=วันที่ออกบัตร|วัน\s*ออก\s*บัตร|วันบัตรหมดอายุ|Date of Issue|Date of Expiry|เจ้าพนักงาน|$)/);
+  if (am) {
+    const addr = am[1].replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    const pv = addr.match(/(?:จังหวัด|จ\.)\s*([ก-๙]+)/);
+    const dt = addr.match(/(?:อำเภอ|อ\.|เขต)\s*([ก-๙]+)/);
+    const sd = addr.match(/(?:ตำบล|ต\.|แขวง)\s*([ก-๙]+)/);
+    const cut = addr.search(/ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\./);
+    out.address = {
+      house: (cut > 0 ? addr.slice(0, cut) : (cut === 0 ? '' : addr)).trim(),
+      subdistrict: sd ? sd[1] : '', district: dt ? dt[1] : '',
+      province: pv ? pv[1] : (/กรุงเทพ/.test(addr) ? 'กรุงเทพมหานคร' : ''), full: addr
+    };
+  }
+  return out;
+}
+
+/**
+ * รันฟังก์ชันนี้ 1 ครั้งจากตัวแก้ไข (เลือก authorizeAll > เรียกใช้) เพื่ออนุญาตสิทธิ์ทั้งหมดที่ใช้
+ * (Sheets, Drive, Docs สำหรับ OCR, UrlFetch) แล้วค่อย Deploy > จัดการการทำให้ใช้งานได้ > แก้ไข > เวอร์ชันใหม่
+ */
+function authorizeAll() {
+  SpreadsheetApp.getActiveSpreadsheet().getName();
+  DriveApp.getFolderById(FOLDER_ID).getName();
+  DocumentApp.create('auth_tmp').getId();           // ขอสิทธิ์ Docs
+  DriveApp.getFilesByName('auth_tmp').next().setTrashed(true);
+  UrlFetchApp.fetch('https://www.google.com');
+  LockService.getScriptLock();
+  Logger.log('อนุญาตสิทธิ์เรียบร้อย');
+}
+
+
+// =====================================================================
+//  รอบรับสมัคร (Rounds) — ชีท "Rounds": Name | Open | Close | Levels(คั่นด้วย |) | Note
+//  เวลาเก็บเป็นข้อความ yyyy-MM-ddTHH:mm เวลาไทย (UTC+7)
+// =====================================================================
+const ROUND_HEADERS = ['Name', 'Open', 'Close', 'Levels', 'Note'];
+const DT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function sheetWith_(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function putRow_(sh, row, values, textCols) {
+  (textCols || []).forEach(c => sh.getRange(row, c).setNumberFormat('@'));
+  sh.getRange(row, 1, 1, values.length).setValues([values]);
+}
+function toMs_(s) { return new Date(String(s).slice(0, 16) + ':00+07:00').getTime(); }
+
+function readRounds_() {
+  const sh = sheetWith_('Rounds', ROUND_HEADERS);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().map((r, i) => ({
+    rowIndex: i + 2, name: String(r[0]), open: String(r[1]), close: String(r[2]),
+    levels: String(r[3] || '').split('|').filter(Boolean), note: String(r[4] || '')
+  })).filter(r => DT_RE.test(r.open) && DT_RE.test(r.close))
+    .map(r => { r.openMs = toMs_(r.open); r.closeMs = toMs_(r.close); return r; });
+}
+
+// ถ้ามีการตั้งรอบไว้ ต้องอยู่ในช่วงเปิดและระดับชั้นต้องเปิดรับ (ไม่มีรอบเลย = รับตลอด)
+function roundsCheck_(level) {
+  const rounds = readRounds_();
+  if (!rounds.length) return '';
+  const now = Date.now();
+  const open = rounds.filter(r => now >= r.openMs && now <= r.closeMs);
+  if (!open.length) return '❌ ขณะนี้ไม่อยู่ในช่วงเปิดรับสมัคร';
+  if (!open.some(r => !r.levels.length || r.levels.indexOf(level) !== -1)) return '❌ ระดับชั้นนี้ยังไม่เปิดรับสมัครในขณะนี้';
+  return '';
+}
+
+function api_getRounds() { return { ok: true, now: Date.now(), rounds: readRounds_() }; }
+
+function api_saveRound(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const d = req.data || {};
+  const name = safe_(d.name);
+  if (!name) return { ok: false, message: 'กรุณากรอกชื่อรอบ' };
+  if (!DT_RE.test(d.open) || !DT_RE.test(d.close)) return { ok: false, message: 'กรุณาระบุวันเวลาเปิด-ปิดให้ครบ' };
+  if (toMs_(d.close) <= toMs_(d.open)) return { ok: false, message: 'วันปิดรับสมัครต้องหลังวันเปิดรับสมัคร' };
+  const levels = (d.levels || []).filter(l => LEVEL_CODES[l]);
+  const sh = sheetWith_('Rounds', ROUND_HEADERS);
+  let row = Number(req.rowIndex);
+  if (!(row >= 2 && row <= sh.getLastRow())) row = sh.getLastRow() + 1;
+  putRow_(sh, row, [name, d.open, d.close, levels.join('|'), safe_(d.note)], [2, 3]);
+  return { ok: true, message: 'บันทึกรอบรับสมัครเรียบร้อย' };
+}
+
+function api_deleteRound(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const sh = sheetWith_('Rounds', ROUND_HEADERS), row = Number(req.rowIndex);
+  if (!(row >= 2 && row <= sh.getLastRow())) return { ok: false, message: 'ไม่พบรอบรับสมัคร' };
+  sh.deleteRow(row);
+  return { ok: true, message: 'ลบรอบรับสมัครเรียบร้อย' };
+}
+
+// =====================================================================
+//  ข่าวประกาศ (News) — ชีท "News"
+// =====================================================================
+const NEWS_HEADERS = ['ID', 'Title', 'Category', 'Summary', 'Cover', 'Attachment', 'Content', 'Published', 'Pinned', 'Created', 'Updated', 'Views'];
+const NC = {}; NEWS_HEADERS.forEach((h, i) => NC[h] = i + 1);
+const NEWS_CATEGORIES = ['ประกาศรับสมัคร', 'ประกาศรายชื่อผู้ผ่านการคัดเลือก', 'ประกาศที่นั่งสอบ', 'ข่าวทั่วไป'];
+
+function nowStr_() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'); }
+
+function readNews_() {
+  const sh = sheetWith_('News', NEWS_HEADERS);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, NEWS_HEADERS.length).getValues().map((r, i) => {
+    const o = { rowIndex: i + 2 };
+    NEWS_HEADERS.forEach((h, k) => o[h] = r[k]);
+    o.Views = Number(o.Views) || 0;
+    o.Published = o.Published === 'Y'; o.Pinned = o.Pinned === 'Y';
+    ['ID', 'Created', 'Updated'].forEach(k => o[k] = String(o[k]));
+    return o;
+  }).filter(o => o.ID);
+}
+function newsMeta_(o) {
+  return { id: o.ID, title: o.Title, category: o.Category, summary: o.Summary, cover: o.Cover,
+    created: o.Created, updated: o.Updated, views: o.Views, pinned: o.Pinned, published: o.Published };
+}
+function newsSort_(a, b) { return (b.pinned - a.pinned) || (a.created < b.created ? 1 : -1); }
+
+function api_getNewsList() {
+  return { ok: true, categories: NEWS_CATEGORIES,
+    items: readNews_().filter(o => o.Published).map(newsMeta_).sort(newsSort_) };
+}
+
+function api_getNews(req) {
+  const all = readNews_(), o = all.filter(x => x.ID === String(req.id))[0];
+  if (!o || (!o.Published && !isAdmin_(req))) return { ok: false, message: 'ไม่พบประกาศนี้' };
+  if (req.count && o.Published) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(5000)) {
+      try {
+        const sh = sheetWith_('News', NEWS_HEADERS);
+        const cur = Number(sh.getRange(o.rowIndex, NC['Views']).getValue()) || 0;
+        sh.getRange(o.rowIndex, NC['Views']).setValue(cur + 1);
+        o.Views = cur + 1;
+      } finally { lock.releaseLock(); }
+    }
+  }
+  const m = newsMeta_(o);
+  m.content = o.Content; m.attachment = o.Attachment;
+  return { ok: true, item: m };
+}
+
+function api_getNewsAdmin(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  return { ok: true, categories: NEWS_CATEGORIES, items: readNews_().map(newsMeta_).sort((a, b) => a.created < b.created ? 1 : -1) };
+}
+
+function api_saveNews(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const d = req.data || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = sheetWith_('News', NEWS_HEADERS);
+    const all = readNews_();
+    let o = req.id ? all.filter(x => x.ID === String(req.id))[0] : null;
+    if (req.id && !o) return { ok: false, message: 'ไม่พบประกาศ' };
+    const isNew = !o;
+    if (isNew) {
+      let id;
+      do { id = Utilities.getUuid().replace(/-/g, '').slice(0, 8); } while (all.some(x => x.ID === id));
+      o = { ID: id, Title: '', Category: NEWS_CATEGORIES[3], Summary: '', Cover: '', Attachment: '', Content: '',
+        Published: false, Pinned: false, Created: nowStr_(), Views: 0 };
+    }
+    if ('title' in d) o.Title = safe_(d.title);
+    if ('category' in d) o.Category = NEWS_CATEGORIES.indexOf(d.category) !== -1 ? d.category : NEWS_CATEGORIES[3];
+    if ('summary' in d) o.Summary = safe_(d.summary).slice(0, 300);
+    if ('cover' in d) o.Cover = isHttp_(d.cover) ? String(d.cover).trim() : '';
+    if ('attachment' in d) o.Attachment = isHttp_(d.attachment) ? String(d.attachment).trim() : '';
+    if ('content' in d) {
+      const html = String(d.content || '').replace(/<script[\s\S]*?<\/script>/gi, '');
+      if (html.length > 45000) return { ok: false, message: 'เนื้อหายาวเกินไป (ลดจำนวนข้อความ/รูปภาพ)' };
+      o.Content = html;
+    }
+    if ('published' in d) o.Published = !!d.published;
+    if ('pinned' in d) o.Pinned = !!d.pinned;
+    if (!o.Title) return { ok: false, message: 'กรุณากรอกหัวข้อประกาศ' };
+    o.Updated = nowStr_();
+    const row = isNew ? sh.getLastRow() + 1 : o.rowIndex;
+    putRow_(sh, row, [o.ID, o.Title, o.Category, o.Summary, o.Cover, o.Attachment, o.Content,
+      o.Published ? 'Y' : 'N', o.Pinned ? 'Y' : 'N', o.Created, o.Updated, o.Views], [10, 11]);
+    return { ok: true, id: o.ID, message: 'บันทึกประกาศเรียบร้อย' };
+  } finally { lock.releaseLock(); }
+}
+
+function api_deleteNews(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const o = readNews_().filter(x => x.ID === String(req.id))[0];
+  if (!o) return { ok: false, message: 'ไม่พบประกาศ' };
+  sheetWith_('News', NEWS_HEADERS).deleteRow(o.rowIndex);
+  return { ok: true, message: 'ลบประกาศเรียบร้อย' };
+}
+
+function api_uploadNewsImage(req) {
+  if (!isAdmin_(req)) return unauthorized_();
+  const main = DriveApp.getFolderById(FOLDER_ID);
+  const it = main.getFoldersByName('_News');
+  const folder = it.hasNext() ? it.next() : main.createFolder('_News');
+  const file = saveImage_(folder, req.imageData, 'NEWS_' + Date.now(), true);
+  return { ok: true, url: driveImgUrl_(file.getId()) };
+}
