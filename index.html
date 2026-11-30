@@ -176,6 +176,10 @@
 
       <div class="card section-card p-3 mb-3">
         <h6 class="fw-bold text-primary mb-3"><i class="bi bi-building me-1"></i>โรงเรียนเดิมที่เรียนจบมา</h6>
+        <select id="prevSchoolType" class="form-select mb-2" onchange="setPrevSchoolType(this.value)">
+          <option value="other">โรงเรียนอื่น (กรอกเอง)</option>
+          <option value="iwf">โรงเรียนอิสลามวิทยามูลนิธิ (เรียนต่อจากโรงเรียนนี้)</option>
+        </select>
         <div class="row g-2">
           <div class="col-md-6"><input type="text" id="prevSchool" class="form-control" placeholder="ชื่อโรงเรียนเดิม" required></div>
           <div class="col-md-3"><input type="text" id="prevSchoolDistrict" class="form-control" placeholder="อำเภอ/เขต" required></div>
@@ -186,7 +190,8 @@
 
       <div class="card section-card p-3 mb-3">
         <h6 class="fw-bold text-primary mb-2"><i class="bi bi-people-fill me-1"></i>สถานภาพสมรสของบิดา-มารดา</h6>
-        <select id="parentsMarital" class="form-select"><option>อยู่ร่วมกัน</option><option>แยกกันอยู่</option><option>หย่าร้าง</option><option>อื่นๆ</option></select>
+        <select id="parentsMarital" class="form-select" onchange="toggleMarital(this.value)"><option>อยู่ร่วมกัน</option><option>แยกกันอยู่</option><option>หย่าร้าง</option><option>อื่นๆ</option></select>
+        <input type="text" id="parentsMaritalOther" class="form-control mt-2" style="display:none;" placeholder="โปรดระบุ...">
       </div>
 
       <div id="blk-father-wrap"></div>
@@ -215,6 +220,7 @@
         <input type="text" id="rec_name" class="form-control mt-2" style="display:none;" placeholder="ชื่อครูผู้แนะนำ">
       </div>
       <button type="submit" id="regSubmit" class="btn btn-primary w-100 py-3 rounded-pill fw-bold shadow">บันทึกข้อมูลและส่งใบสมัคร</button>
+      <button type="button" class="btn btn-link text-danger w-100 mt-2" onclick="if(confirm('ล้างข้อมูลที่กรอกไว้ทั้งหมด?'))resetRegForm()">ล้างข้อมูลที่กรอกไว้ทั้งหมด</button>
     </form>
   </div></div></div>
 </div>
@@ -590,6 +596,7 @@ function fillFromOcr(p, d) {
     n += setVal(a.dist, d.address.district); n += setVal(a.prov, d.address.province);
     if (p !== 'student') $(`#${p}_same`).prop('checked', false);
   }
+  saveDraft();
   if (!n) return Swal.fire('ไม่พบข้อมูลในภาพ', 'ลองถ่ายใหม่ให้เห็นบัตรเต็มใบ ชัด ไม่สะท้อนแสง', 'warning');
   const warn = d.idCard && !d.idValid ? '<br>⚠️ เลขบัตรที่อ่านได้ไม่ผ่านการตรวจสอบ โปรดตรวจ/แก้ไข' : '';
   Swal.fire({ icon: warn ? 'warning' : 'success', title: 'อ่านบัตรเรียบร้อย',
@@ -606,39 +613,61 @@ function collectPerson(p) {
     phone: $(`#${p}_phone`).val().trim(), job: $(`#${p}_job`).val().trim(), income: $(`#${p}_income`).val() };
 }
 
+function validateForm() {
+  $('#regForm .is-invalid').removeClass('is-invalid');
+  const bad = [], phone = v => /^0\d{9}$/.test(v);
+  const chk = (sel, label, ok) => {
+    const el = $(sel), v = (el.val() || '').trim();
+    if (!(ok ? ok(v) : !!v)) { el.addClass('is-invalid'); bad.push(label); }
+  };
+  chk('#fullName', 'ชื่อ-นามสกุลนักเรียน'); chk('#birthDate', 'วันเกิด');
+  chk('#phone', 'เบอร์โทรนักเรียน (10 หลัก ขึ้นต้น 0)', phone); chk('#gpax', 'เกรดเฉลี่ย (GPAX)'); chk('#level', 'ระดับชั้นที่สมัคร');
+  chk('#addr_house', 'บ้านเลขที่'); chk('#subdistrict', 'ตำบล'); chk('#district', 'อำเภอ'); chk('#province', 'จังหวัด');
+  chk('#zipcode', 'รหัสไปรษณีย์ (5 หลัก)', v => /^\d{5}$/.test(v));
+  chk('#prevSchool', 'ชื่อโรงเรียนเดิม'); chk('#prevSchoolDistrict', 'อำเภอโรงเรียนเดิม'); chk('#prevSchoolProvince', 'จังหวัดโรงเรียนเดิม');
+  if ($('#parentsMarital').val() === 'อื่นๆ') chk('#parentsMaritalOther', 'ระบุสถานภาพสมรสของบิดา-มารดา');
+  [['father', 'บิดา'], ['mother', 'มารดา']].forEach(([p, t]) => {
+    if ($(`#${p}_status`).val() === PERSON_STATUS[0]) chk(`#${p}_name`, `ชื่อ-นามสกุล${t}`);
+    chk(`#${p}_phone`, `เบอร์${t} (10 หลัก)`, v => !v || phone(v));
+  });
+  chk('#guardian_name', 'ชื่อผู้ปกครอง'); chk('#guardian_phone', 'เบอร์ผู้ปกครอง (10 หลัก)', phone); chk('#guardian_rel', 'ความเกี่ยวข้องของผู้ปกครอง');
+  chk('#guardian_house', 'ที่อยู่ผู้ปกครอง (บ้านเลขที่)'); chk('#guardian_sub', 'ตำบลผู้ปกครอง'); chk('#guardian_dist', 'อำเภอผู้ปกครอง'); chk('#guardian_prov', 'จังหวัดผู้ปกครอง');
+  return bad;
+}
+
 $('#regForm').on('submit', async function (e) {
   e.preventDefault();
-  const form = this, id = $('#idCard').val().trim();
+  const id = $('#idCard').val().trim();
   if (!/^\d{13}$/.test(id)) return Swal.fire('เลขบัตรไม่ถูกต้อง', 'ต้องเป็นตัวเลข 13 หลัก', 'warning');
   if (!validThaiId(id)) {
     const c = await Swal.fire({ icon: 'warning', title: 'เลขบัตรอาจไม่ถูกต้อง', text: 'เลขบัตรไม่ผ่านการตรวจสอบ ต้องการส่งต่อหรือไม่?', showCancelButton: true, confirmButtonText: 'ส่งต่อ', cancelButtonText: 'กลับไปแก้ไข' });
     if (!c.isConfirmed) return;
   }
   syncGuardian();
-  if (!$('#guardian_name').val().trim() || !$('#guardian_phone').val().trim())
-    return Swal.fire('ข้อมูลผู้ปกครองไม่ครบ', 'กรุณากรอกชื่อและเบอร์โทรของผู้ปกครอง (หากเลือกบิดา/มารดา ให้กรอกข้อมูลของท่านนั้นก่อน)', 'warning');
-
+  const bad = validateForm();
+  if (bad.length) {
+    await Swal.fire({ icon: 'warning', title: 'กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง', html: '<div class="text-start small">• ' + bad.map(esc).join('<br>• ') + '</div>' });
+    const el = $('#regForm .is-invalid')[0]; if (el) el.scrollIntoView({ block: 'center' });
+    return;
+  }
   loading('กำลังบันทึกข้อมูล...');
   try {
     const f = $('#fPhoto')[0].files[0];
     const photo = f ? await compressImage(f, 800, 0.85) : null;
     const guardian = collectPerson('guardian'); guardian.relation = $('#guardian_rel').val().trim();
+    const mar = $('#parentsMarital').val();
     const data = {
       idCard: id, fullName: $('#fullName').val().trim(), birthDate: $('#birthDate').val(), phone: $('#phone').val().trim(),
       gpax: $('#gpax').val().trim(), level: $('#level').val(), address: buildAddr(ADDR.student), studentPhotoData: photo,
       prevSchool: $('#prevSchool').val().trim(), prevSchoolDistrict: $('#prevSchoolDistrict').val().trim(), prevSchoolProvince: $('#prevSchoolProvince').val().trim(),
-      parentsMarital: $('#parentsMarital').val(), father: collectPerson('father'), mother: collectPerson('mother'), guardian: guardian,
+      parentsMarital: mar === 'อื่นๆ' ? 'อื่นๆ: ' + $('#parentsMaritalOther').val().trim() : mar,
+      father: collectPerson('father'), mother: collectPerson('mother'), guardian: guardian,
       source: $('#source_opt').val() === 'อื่นๆ' ? 'อื่นๆ: ' + $('#source_other').val() : $('#source_opt').val(),
       recommender: $('#rec_opt').val() === 'มี' ? 'มี: ' + $('#rec_name').val() : 'ไม่มี'
     };
     const r = await api('processForm', { data });
     await Swal.fire(r.ok ? 'สำเร็จ' : 'ผิดพลาด', r.message || '', r.ok ? 'success' : 'error');
-    if (r.ok) {
-      form.reset(); $('#p1').hide(); gMode = '';
-      PF.concat(['rel']).forEach(k => lockField(k === 'rel' ? '#guardian_rel' : fid('guardian', k), false));
-      $('#blk-guardian .g-free').show();
-      $('#source_other,#rec_name').hide(); $('#srchId').val(id); showView('status');
-    }
+    if (r.ok) { resetRegForm(); $('#srchId').val(id); showView('status'); }
   } catch (err) { Swal.fire('ผิดพลาด', err.message, 'error'); }
 });
 
@@ -708,7 +737,7 @@ function renderAdminTable(data) {
     const ok = r.status.includes('ตรวจสอบแล้ว');
     b.append(`<tr>
       <td><b>${esc(r.fullName)}</b><br><small class="text-muted">${esc(r.idCard)}</small></td>
-      <td><span class="badge bg-light text-dark border">${esc(r.level)}</span>${r.examId ? `<br><small class="text-danger fw-bold">${esc(r.examId)}</small>` : ''}</td>
+      <td><span class="badge bg-light text-dark border">${esc(r.level)}</span>${r.examId ? `<br><small class="text-danger fw-bold">${esc(r.examId)}</small>` : ''}${r.round ? `<br><small class="text-muted">${esc(r.round)}</small>` : ''}</td>
       <td><small class="text-muted"><b>ช่องทาง:</b> ${esc(r.source) || '-'}</small><br><small class="text-primary"><b>ผู้แนะนำ:</b> ${esc(r.recommender) || '-'}</small></td>
       <td>${photoBtn} ${slipBtn}</td>
       <td><span class="badge ${ok ? 'bg-success' : 'bg-warning text-dark'}">${esc(r.status)}</span></td>
@@ -783,7 +812,7 @@ async function openEdit(idx) {
   if (!r.ok) return Swal.fire('ผิดพลาด', r.message || '', 'error');
   const d = r.record;
   $('#editRowIndex').val(idx);
-  $('#editSub').text(`เลขบัตร ${d['ID Card']} | เลขที่สอบ ${d['Exam ID'] || '-'} | สมัครเมื่อ ${d['Timestamp']}`);
+  $('#editSub').text(`เลขบัตร ${d['ID Card']} | เลขที่สอบ ${d['Exam ID'] || '-'} | รอบ ${d['Round'] || '-'} | สมัครเมื่อ ${d['Timestamp']}`);
   $('#editBody').html(EDIT_SECTIONS.map(s => `<h6 class="fw-bold text-primary mt-3 border-bottom pb-1">${s.t}</h6><div class="row g-2">${s.f.map(f => fieldHtml(f[0], f[1], f[2], d[f[0]] || '')).join('')}</div>`).join(''));
   new bootstrap.Modal(document.getElementById('editModal')).show();
 }
@@ -1107,6 +1136,55 @@ function delNews(id) {
   });
 }
 
+/* ===== ร่างอัตโนมัติ (เก็บในเบราว์เซอร์ของเครื่องนั้น) / โรงเรียนเดิม / สถานภาพสมรส ===== */
+const DRAFT_KEY = 'iwf_admission_draft_v1', IWF = { name: 'โรงเรียนอิสลามวิทยามูลนิธิ', dist: 'สะบ้าย้อย', prov: 'สงขลา' };
+let lastPST = 'other', draftTimer = null;
+
+function toggleMarital(v) { $('#parentsMaritalOther').toggle(v === 'อื่นๆ'); }
+function setPrevSchoolType(v, keep) {
+  const iwf = v === 'iwf', ids = ['#prevSchool', '#prevSchoolDistrict', '#prevSchoolProvince'];
+  if (iwf) { $('#prevSchool').val(IWF.name); $('#prevSchoolDistrict').val(IWF.dist); $('#prevSchoolProvince').val(IWF.prov); }
+  else if (lastPST === 'iwf' && !keep) $(ids.join(',')).val('');
+  ids.forEach(s => lockField(s, iwf));
+  lastPST = v; saveDraft();
+}
+function saveDraft() {
+  try {
+    const v = {}, c = [];
+    $('#regForm input, #regForm select, #regForm textarea').each(function () {
+      if (!this.id || this.type === 'file' || this.type === 'radio') return;
+      if (this.type === 'checkbox') { if (this.checked) c.push(this.id); } else if (this.value) v[this.id] = this.value;
+    });
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ v, c, g: gMode, t: Date.now() }));
+  } catch (e) {}
+}
+$('#regForm').on('input change', () => { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 500); });
+
+function resetRegForm() {
+  clearTimeout(draftTimer);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  $('#regForm')[0].reset(); $('#p1').hide(); gMode = '';
+  PF.concat(['rel']).forEach(k => lockField(k === 'rel' ? '#guardian_rel' : fid('guardian', k), false));
+  $('#blk-guardian .g-free').show();
+  ['#prevSchool', '#prevSchoolDistrict', '#prevSchoolProvince'].forEach(s => lockField(s, false));
+  lastPST = 'other';
+  $('#source_other,#rec_name,#parentsMaritalOther').hide();
+  $('#regForm .is-invalid').removeClass('is-invalid');
+}
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+  if (!d) return;
+  if (Date.now() - (d.t || 0) > 7 * 864e5) return resetRegForm();
+  Object.keys(d.v || {}).forEach(id => { const el = document.getElementById(id); if (el) el.value = d.v[id]; });
+  (d.c || []).forEach(id => $('#' + id).prop('checked', true));
+  toggleOther($('#source_opt').val()); toggleRec($('#rec_opt').val()); toggleMarital($('#parentsMarital').val());
+  if (d.g) { $('#gm_' + d.g).prop('checked', true); setGuardianMode(d.g); }
+  setPrevSchoolType($('#prevSchoolType').val(), true);
+  if (d.v && (d.v.idCard || d.v.fullName || d.v.phone))
+    Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'กู้คืนข้อมูลที่กรอกค้างไว้แล้ว', showConfirmButton: false, timer: 2500 });
+}
+restoreDraft();
 </script>
 </body>
 </html>
