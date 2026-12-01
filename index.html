@@ -77,7 +77,7 @@
       /* ธีมเริ่มต้น = สีเขียว (โรงเรียน) */
       --pf: #16a34a; --pf-dark: #047857; --pf-soft: #dcfce7; --pf-softer: #f0fdf4;
       width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000;
-      font-size: 12.5px; line-height: 1.3; padding: 10mm 12mm; box-sizing: border-box; overflow-wrap: anywhere;
+      font-size: 12.5px; line-height: 1.6; padding: 10mm 12mm; box-sizing: border-box; overflow-wrap: anywhere;
     }
     /* ธีมน้ำตาลอิฐ (วิทยาลัย / ปวช.) */
     .print-page.theme-brick { --pf: #9c3d2a; --pf-dark: #7a2e1d; --pf-soft: #f4e1da; --pf-softer: #fbf1ed; }
@@ -98,9 +98,12 @@
     .official-box { border: 1.5px solid var(--pf); border-radius: 8px; padding: 6px 10px; background: var(--pf-softer); font-size: 12px; }
     .behavior-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
     .behavior-table th, .behavior-table td { border: 1px solid #333; padding: 6px 8px; font-size: 12px; }
-    .pg-row { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 2px 0; }
-    .person-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1px 14px; margin-top: 3px; }
+    .pg-row { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 7px 0; }
+    .person-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6px 14px; margin-top: 8px; }
     .person-grid > div { min-width: 0; }
+
+    .inst-logo { height: 58px; width: auto; max-width: 100%; object-fit: contain; display: inline-block; margin-bottom: 2px; }
+    .sign-block { margin-top: 42px; text-align: center; line-height: 1.9; }
 
     @media print {
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -360,6 +363,7 @@
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-banner" onclick="loadBannerAdmin()"><i class="bi bi-images me-1"></i>จัดการแบนเนอร์</button></li>
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-rounds" onclick="loadRoundsAdmin()"><i class="bi bi-calendar-event me-1"></i>รอบรับสมัคร</button></li>
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-news" onclick="loadNewsAdmin()"><i class="bi bi-megaphone me-1"></i>ข่าวประกาศ</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-inst" onclick="loadInstAdmin()"><i class="bi bi-building me-1"></i>ข้อมูลสถาบัน</button></li>
         </ul>
         <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="logoutAdmin()"><i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบ</button>
       </div>
@@ -458,6 +462,12 @@
           </div>
           <div class="table-responsive bg-white p-3 rounded-4 shadow-sm border"><table class="table align-middle mb-0">
             <thead><tr class="table-light"><th>หัวข้อ</th><th>หมวด</th><th>วันที่</th><th><i class="bi bi-eye"></i></th><th>สถานะ</th><th></th></tr></thead><tbody id="nwBody"></tbody></table></div>
+        </div>
+
+        <!-- ข้อมูลสถาบัน (หัวใบสมัคร) -->
+        <div class="tab-pane fade" id="ad-tab-inst">
+          <div class="alert alert-info small">ข้อมูลที่แก้ไขที่นี่จะแสดงบนหัวใบสมัคร A4 ทันที (ใบสมัครระดับ ปวช. ใช้ชุด "วิทยาลัย" นอกนั้นใช้ชุด "โรงเรียน")</div>
+          <div class="row g-3" id="instBody"></div>
         </div>
       </div>
     </div>
@@ -1101,7 +1111,7 @@ async function openForm(token) {
   $('#formTools').hide();
   $('#formArea').html('<div class="text-center text-muted py-5">กำลังโหลดใบสมัคร...</div>');
   document.title = 'ใบสมัครนักเรียน';
-  const r = await api('getFormByToken', { token });
+  const [r] = await Promise.all([api('getFormByToken', { token }), loadInstitutions()]);
   if (!r.ok) {
     $('#formArea').html(`<div class="alert alert-danger text-center my-5">${esc(r.message || 'ไม่พบใบสมัคร')}</div>`);
     return;
@@ -1127,34 +1137,112 @@ function fitFormToScreen() {
 }
 window.addEventListener('resize', fitFormToScreen);
 
-/* ---- ข้อมูลสถาบันบนหัวใบสมัคร (แก้ไขข้อมูลที่นี่) ---- */
-const FORM_INST = {
+/* ---- ข้อมูลสถาบันบนหัวใบสมัคร (ดึงจากชีท Institutions แก้ไขได้ที่หน้าแอดมิน > ข้อมูลสถาบัน) ---- */
+const INST_DEFAULT = {
   school: {                                   // โรงเรียน (อนุบาล – ม.ปลาย) : ธีมสีเขียว
-    word: 'โรงเรียน', theme: '',
-    name: 'โรงเรียนอิสลามวิทยามูลนิธิ',
-    eng: 'ISLAM WITTAYA FOUNDATION SCHOOL',
-    addr: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210',
-    web: 'fb.me/iwf.ac.th', tel: '074-894-168'
+    word: 'โรงเรียน', student: 'นักเรียน', theme: '',
+    nameTH: 'โรงเรียนอิสลามวิทยามูลนิธิ', nameEN: 'ISLAM WITTAYA FOUNDATION SCHOOL',
+    address: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210', logo: '', web: 'fb.me/iwf.ac.th', tel: '074-894-168'
   },
   college: {                                  // วิทยาลัย (ปวช.) : ธีมสีน้ำตาลอิฐ
-    word: 'วิทยาลัย', theme: 'theme-brick',
-    name: 'วิทยาลัยเทคโนโลยีพณิชยการมูฮำมาดีย์',
-    eng: 'MUHAMMADIYAH COMMERCIAL TECHNOLOGY COLLEGE (MUTEC)',   // ** ตรวจสอบ/แก้ไขชื่ออังกฤษให้ตรงกับทางการ **
-    addr: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210',     // ** ตรวจสอบ/แก้ไขที่อยู่วิทยาลัย **
-    web: 'fb.me/iwf.ac.th', tel: '074-894-168'                   // ** ตรวจสอบ/แก้ไขช่องทางติดต่อวิทยาลัย **
+    word: 'วิทยาลัย', student: 'นักศึกษา', theme: 'theme-brick',
+    nameTH: 'วิทยาลัยเทคโนโลยีพณิชยการมูฮำมาดีย์', nameEN: 'MUHAMMADIYAH COMMERCIAL TECHNOLOGY COLLEGE (MUTEC)',
+    address: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210', logo: '', web: 'fb.me/iwf.ac.th', tel: '074-894-168'
   }
 };
+const INST_FIELDS = ['nameTH', 'nameEN', 'address', 'logo', 'web', 'tel'];
+let INST = JSON.parse(JSON.stringify(INST_DEFAULT));
+
+async function loadInstitutions() {
+  const r = await api('getInstitutions');
+  if (!r.ok || !r.items) return;
+  ['school', 'college'].forEach(k => {
+    const s = r.items[k]; if (!s) return;
+    INST_FIELDS.forEach(f => { if (f === 'logo') INST[k].logo = s.logo || ''; else if (s[f]) INST[k][f] = s[f]; });
+  });
+}
+
 // ระดับ ปวช./ปวส. (หรือรหัส MUTEC) ใช้ใบสมัครของวิทยาลัย
 const isCollegeLevel = lv => /ปวช|ปวส|MUTEC/i.test(String(lv || ''));
 
+/* ---- Admin: ข้อมูลสถาบัน ---- */
+function instCard(k) {
+  const i = INST[k], title = k === 'school' ? 'โรงเรียน (อนุบาล – ม.ปลาย) · ใบสมัครสีเขียว' : 'วิทยาลัย (ปวช.) · ใบสมัครสีน้ำตาลอิฐ';
+  const id = f => `inst_${k}_${f}`;
+  return `<div class="col-lg-6"><div class="card p-3 h-100">
+    <h6 class="fw-bold text-primary mb-3"><i class="bi bi-building me-1"></i>${title}</h6>
+    <div class="row g-2">
+      <div class="col-12"><label class="form-label small fw-bold">ชื่อไทย</label><input id="${id('nameTH')}" class="form-control" value="${esc(i.nameTH)}"></div>
+      <div class="col-12"><label class="form-label small fw-bold">ชื่ออังกฤษ</label><input id="${id('nameEN')}" class="form-control" value="${esc(i.nameEN)}"></div>
+      <div class="col-12"><label class="form-label small fw-bold">ที่อยู่</label><textarea id="${id('address')}" class="form-control" rows="2">${esc(i.address)}</textarea></div>
+      <div class="col-md-7"><label class="form-label small fw-bold">เพจ Facebook / เว็บไซต์</label><input id="${id('web')}" class="form-control" value="${esc(i.web)}"></div>
+      <div class="col-md-5"><label class="form-label small fw-bold">เบอร์โทร</label><input id="${id('tel')}" class="form-control" value="${esc(i.tel)}"></div>
+      <div class="col-12"><label class="form-label small fw-bold">โลโก้ <span class="text-muted fw-normal">(ถ้าไม่อัปโหลด ใบสมัครจะแสดงไอคอนหมวกปริญญา)</span></label>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <div class="border rounded-3 d-flex align-items-center justify-content-center bg-light" style="width:80px;height:80px;">
+            <img id="${id('prev')}" src="${esc(safeUrl(i.logo))}" style="max-width:100%;max-height:100%;${i.logo ? '' : 'display:none;'}">
+            <i id="${id('ph')}" class="bi bi-mortarboard-fill fs-2 text-secondary" style="${i.logo ? 'display:none;' : ''}"></i></div>
+          <div class="flex-grow-1">
+            <input type="file" id="${id('file')}" class="form-control" accept="image/*" onchange="previewInstLogo('${k}', this)">
+            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="${id('rm')}"><label class="form-check-label small" for="${id('rm')}">ลบโลโก้เดิม (กลับไปใช้ไอคอน)</label></div>
+          </div></div></div>
+      <div class="col-12 mt-2"><button class="btn btn-primary rounded-pill px-4" onclick="saveInst('${k}')">บันทึกข้อมูล</button></div>
+    </div></div></div>`;
+}
+async function loadInstAdmin() {
+  $('#instBody').html('<div class="text-center text-muted py-4">กำลังโหลด...</div>');
+  await loadInstitutions();
+  $('#instBody').html(['school', 'college'].map(instCard).join(''));
+}
+function previewInstLogo(k, el) {
+  const f = el.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => { $(`#inst_${k}_prev`).attr('src', e.target.result).show(); $(`#inst_${k}_ph`).hide(); $(`#inst_${k}_rm`).prop('checked', false); };
+  r.readAsDataURL(f);
+}
+// ย่อโลโก้เป็น PNG (คงพื้นหลังโปร่งใส)
+function compressLogo(file, maxDim = 500) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('เปิดไฟล์ภาพไม่ได้'));
+      img.src = fr.result;
+    };
+    fr.onerror = () => reject(new Error('อ่านไฟล์ไม่ได้'));
+    fr.readAsDataURL(file);
+  });
+}
+async function saveInst(k) {
+  const g = f => ($(`#inst_${k}_${f}`).val() || '').trim();
+  const data = { nameTH: g('nameTH'), nameEN: g('nameEN'), address: g('address'), web: g('web'), tel: g('tel'), removeLogo: $(`#inst_${k}_rm`).is(':checked') };
+  if (!data.nameTH) return Swal.fire('เตือน', 'กรุณากรอกชื่อไทย', 'warning');
+  loading('กำลังบันทึก...');
+  try {
+    const f = $(`#inst_${k}_file`)[0].files[0];
+    if (f) data.logoData = await compressLogo(f);
+    const r = await adApi('saveInstitution', { key: k, data });
+    await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: r.ok ? 1500 : undefined });
+    if (r.ok) loadInstAdmin();
+  } catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
+}
+
 function buildFormHtml(d) {
-  const I = isCollegeLevel(d['Level']) ? FORM_INST.college : FORM_INST.school;
-  const W = I.word;                           // คำว่า "โรงเรียน" หรือ "วิทยาลัย"
+  const I = isCollegeLevel(d['Level']) ? INST.college : INST.school;
+  const W = I.word, S = I.student;            // W = โรงเรียน/วิทยาลัย , S = นักเรียน/นักศึกษา
   const b = parseThaiDateParts(d['Birth Date']);
   const age = calculateAge(d['Birth Date']);
   const photoTag = d['Photo Link'] ? `<img src="${esc(safeUrl(d['Photo Link']))}" alt="">` : '<span class="text-muted small">รูปถ่าย<br>1.5 - 2 นิ้ว</span>';
+  const logoBig = I.logo ? `<img class="inst-logo" src="${esc(safeUrl(I.logo))}" alt="">` : '<div style="font-size: 32px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>';
+  const logoSmall = I.logo ? `<img class="inst-logo" style="height:48px;" src="${esc(safeUrl(I.logo))}" alt="">` : '<div style="font-size: 28px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>';
 
-  // หน้า 1 (ด้านหน้า) + หน้า 2 (ด้านหลัง)
   return `
     <!-- ========== ด้านหน้า (Page 1) ========== -->
     <div class="print-page page-break ${I.theme}">
@@ -1164,15 +1252,15 @@ function buildFormHtml(d) {
             <div class="official-box">
               <div class="fw-bold text-center">(สำหรับเจ้าหน้าที่)</div>
               <div>ใบสมัครเลขที่ <span class="field-dot" style="min-width:60px;">${esc(d['Exam ID'] || '............')}</span>/${esc(d.Year || CONFIG.year)}</div>
-              <div>เลขประจำตัวนักเรียน <span class="field-dot" style="min-width:70px;">..................</span></div>
+              <div>เลขประจำตัว${S} <span class="field-dot" style="min-width:70px;">..................</span></div>
             </div>
           </td>
           <td style="width: 44%; text-align: center; vertical-align: top;">
-            <div style="font-size: 32px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>
-            <div class="print-title">ใบสมัครนักเรียน</div>
-            <div class="print-subtitle">${esc(I.name)}</div>
-            <div class="print-address">${esc(I.addr)}</div>
-            <div class="print-eng">${esc(I.eng)}</div>
+            ${logoBig}
+            <div class="print-title">ใบสมัคร${S}</div>
+            <div class="print-subtitle">${esc(I.nameTH)}</div>
+            <div class="print-address">${esc(I.address)}</div>
+            <div class="print-eng">${esc(I.nameEN)}</div>
           </td>
           <td style="width: 28%; text-align: right; vertical-align: top;">
             <div class="student-photo-box ms-auto">${photoTag}</div>
@@ -1182,7 +1270,7 @@ function buildFormHtml(d) {
 
       <div class="green-banner d-flex justify-content-between align-items-center">
         <div>
-          <span class="text-muted">(สำหรับนักเรียน)</span> ทราบข่าวสารการรับสมัครจากช่องทางใด: 
+          <span class="text-muted">(สำหรับ${S})</span> ทราบข่าวสารการรับสมัครจากช่องทางใด: 
           <span class="field-dot text-dark">${esc(d['Source'] || '-')}</span>
           ${d['Recommender'] && d['Recommender'] !== 'ไม่มี' ? `<br><small>ผู้แนะนำ: <span class="field-dot">${esc(d['Recommender'])}</span></small>` : ''}
         </div>
@@ -1192,7 +1280,7 @@ function buildFormHtml(d) {
         </div>
       </div>
 
-      <div class="section-head"><i class="bi bi-person-fill me-1"></i>ข้อมูลนักเรียน</div>
+      <div class="section-head"><i class="bi bi-person-fill me-1"></i>ข้อมูล${S}</div>
       <div style="padding-left: 8px;">
         <div class="pg-row">
           <div>ข้าพเจ้า <span class="field-dot" style="min-width:200px;">${esc(d['Full Name'])}</span></div>
@@ -1227,7 +1315,7 @@ function buildFormHtml(d) {
         </div>
       </div>
 
-      <div class="section-head mt-2"><i class="bi bi-book-half me-1"></i>ประวัติการศึกษา</div>
+      <div class="section-head mt-3"><i class="bi bi-book-half me-1"></i>ประวัติการศึกษา</div>
       <div style="padding-left: 8px;">
         <div>สำเร็จการศึกษาชั้นสูงสุดจากโรงเรียนเดิม: <span class="field-dot fw-bold" style="min-width:220px;">${esc(d['Prev School'] || '-')}</span>
         &nbsp; อำเภอ <span class="field-dot">${esc(d['Prev School District'] || '-')}</span>
@@ -1235,31 +1323,35 @@ function buildFormHtml(d) {
         &nbsp; เกรดเฉลี่ย (GPAX) <span class="field-dot">${esc(d['GPAX'] || '-')}</span></div>
       </div>
 
-      <div class="row g-2 mt-2">
+      <div class="row g-2 mt-3">
         <div class="col-5">
-          <div class="official-box" style="font-size:11.5px; height: 100%;">
+          <div class="official-box" style="font-size:11.5px; height: 100%; line-height:1.6;">
             <div class="fw-bold mb-1"><i class="bi bi-check2-square me-1"></i>หลักฐานการสมัคร (สำหรับเจ้าหน้าที่)</div>
             <div><span class="check-box"></span> 1. รูปถ่าย 1 หรือ 2 นิ้ว</div>
-            <div><span class="check-box"></span> 2. สำเนาบัตรประชาชน/สูติบัตรนักเรียน 1 ฉบับ</div>
-            <div><span class="check-box"></span> 3. สำเนาทะเบียนบ้านนักเรียน 1 ฉบับ</div>
+            <div><span class="check-box"></span> 2. สำเนาบัตรประชาชน/สูติบัตร${S} 1 ฉบับ</div>
+            <div><span class="check-box"></span> 3. สำเนาทะเบียนบ้าน${S} 1 ฉบับ</div>
             <div><span class="check-box"></span> 4. ระเบียนแสดงผลการเรียน (ปพ.1) พร้อมฉบับจริง</div>
             <div><span class="check-box"></span> 5. สำเนาบัตร ปชช. และทะเบียนบ้านผู้ปกครอง</div>
             <div><span class="check-box"></span> 6. อื่นๆ ................................................................</div>
             <div class="mt-2 pt-1 border-top">
-              สรุปหลักฐานปรากฏว่า : ( &nbsp; ) เรียบร้อย &nbsp; ( &nbsp; ) ไม่เรียบร้อย<br>
-              ลงชื่อ..................................................เจ้าหน้าที่รับสมัคร
+              สรุปหลักฐานปรากฏว่า : ( &nbsp; ) เรียบร้อย &nbsp; ( &nbsp; ) ไม่เรียบร้อย
+              <div class="sign-block">
+                ลงชื่อ.......................................................เจ้าหน้าที่รับสมัคร<br>
+                ( ................................................................ )<br>
+                วันที่ ........ / ........ / ............
+              </div>
             </div>
           </div>
         </div>
         <div class="col-7">
-          <div class="border rounded p-2 text-center" style="font-size:12px;">
+          <div class="border rounded p-2 text-center" style="font-size:12px; height: 100%; line-height:1.6;">
             <div class="text-start">
               ข้าพเจ้าขอรับรองว่าข้อความในใบสมัครนี้เป็นความจริงทุกประการ และข้าพเจ้ายินยอมปฏิบัติตามระเบียบข้อบังคับของ${W}ทุกประการ 
-              หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทาง${W}ถอนสภาพจากการเป็นนักเรียน ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จาก${W}ทั้งสิ้น
+              หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทาง${W}ถอนสภาพจากการเป็น${S} ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จาก${W}ทั้งสิ้น
             </div>
-            <div class="mt-3">
+            <div class="sign-block">
               ลงชื่อ ................................................................ ผู้สมัคร<br>
-              ( <span class="field-dot" style="min-width:160px;">${esc(d['Full Name'])}</span> )<br>
+              ( <span class="field-dot" style="min-width:180px;">${esc(d['Full Name'])}</span> )<br>
               วันที่ ........... เดือน .......................... พ.ศ. ...............
             </div>
           </div>
@@ -1276,13 +1368,13 @@ function buildFormHtml(d) {
     <!-- ========== ด้านหลัง (Page 2) ========== -->
     <div class="print-page ${I.theme}">
       <div class="text-center my-2">
-        <div style="font-size: 28px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>
+        ${logoSmall}
         <div class="print-title" style="background: var(--pf-soft); display:inline-block; padding: 4px 25px; border-radius: 20px; border: 1px solid var(--pf);">
           ใบมอบตัว (สำหรับผู้ปกครอง)
         </div>
       </div>
 
-      <div style="font-size: 13px; line-height: 1.6; margin-top: 15px;">
+      <div style="font-size: 13px; line-height: 1.8; margin-top: 15px;">
         <div>ข้าพเจ้า (นาย/นาง/นางสาว) <span class="field-dot" style="min-width:200px;">${esc(d['Guardian Name'] || '...................................................')}</span>
         เลขบัตรประจำตัวประชาชน <span class="field-dot" style="min-width:150px;">${esc(d['Guardian ID Card'] || '..........................................')}</span>
         อาชีพ <span class="field-dot">${esc(d['Guardian Occupation'] || '..............................')}</span></div>
@@ -1298,16 +1390,16 @@ function buildFormHtml(d) {
           <li>ข้าพเจ้าจะส่งเสริมให้บุตรของข้าพเจ้าเล่าเรียนจนจบชั้นสูงสุดของ${W}</li>
           <li>ข้าพเจ้ายินยอมให้ทาง${W}นำไปศึกษาหรือทัศนศึกษานอกสถานที่ได้</li>
           <li>ข้าพเจ้ายินยอมมาพบเมื่อทาง${W}เรียกให้มาพบ</li>
-          <li>ข้าพเจ้าขอมอบบุตรของข้าพเจ้าให้เป็นนักเรียน${W}นี้ตั้งแต่นี้เป็นต้นไป</li>
+          <li>ข้าพเจ้าขอมอบบุตรของข้าพเจ้าให้เป็น${S}${W}นี้ตั้งแต่นี้เป็นต้นไป</li>
         </ol>
 
         <div class="mt-2">
           ข้าพเจ้าได้อ่านสัญญาและยอมรับข้อตกลงข้างต้นนี้แล้ว หากมีกรณีใดๆ อันเป็นผลจากสัญญานี้ ข้าพเจ้าไม่ถือเป็นกรณีนำไปฟ้องร้องในทางกฎหมาย
         </div>
 
-        <div class="text-center my-3" style="float: right; width: 300px;">
+        <div class="sign-block" style="float: right; width: 320px; margin-top: 44px;">
           ลงชื่อ ................................................................ ผู้ปกครอง<br>
-          ( <span class="field-dot" style="min-width:160px;">${esc(d['Guardian Name'] || '........................................')}</span> )<br>
+          ( <span class="field-dot" style="min-width:180px;">${esc(d['Guardian Name'] || '........................................')}</span> )<br>
           วันที่ ........... เดือน .......................... พ.ศ. ...............
         </div>
         <div style="clear: both;"></div>
@@ -1322,11 +1414,11 @@ function buildFormHtml(d) {
             </tr>
           </thead>
           <tbody>
-            <tr><td style="height:26px;"></td><td></td><td></td></tr>
-            <tr><td style="height:26px;"></td><td></td><td></td></tr>
-            <tr><td style="height:26px;"></td><td></td><td></td></tr>
-            <tr><td style="height:26px;"></td><td></td><td></td></tr>
-            <tr><td style="height:26px;"></td><td></td><td></td></tr>
+            <tr><td style="height:30px;"></td><td></td><td></td></tr>
+            <tr><td style="height:30px;"></td><td></td><td></td></tr>
+            <tr><td style="height:30px;"></td><td></td><td></td></tr>
+            <tr><td style="height:30px;"></td><td></td><td></td></tr>
+            <tr><td style="height:30px;"></td><td></td><td></td></tr>
           </tbody>
         </table>
       </div>
