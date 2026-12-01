@@ -236,7 +236,8 @@
           <div class="col-md-4"><label class="form-label fw-bold required-label">เบอร์โทรศัพท์</label><input type="text" maxlength="10" id="phone" class="form-control" required inputmode="tel" placeholder="ไม่มี -"></div>
           <div class="col-md-4"><label class="form-label fw-bold required-label">เกรดเฉลี่ย (GPAX)</label><input type="text" id="gpax" class="form-control" required placeholder="0.00 หรือ ไม่มี -"></div>
           <div class="col-12"><label class="form-label fw-bold required-label">ระดับชั้นที่สมัคร</label>
-            <select id="level" class="form-select" required></select></div>
+            <select id="level" class="form-select" required onchange="updateFeeNote()"></select>
+            <div id="levelFeeNote" class="small mt-1"></div></div>
           <div class="col-md-5"><label class="form-label fw-bold required-label">โรคประจำตัว</label>
             <select id="chronic_opt" class="form-select" required onchange="toggleChronic(this.value)">
               <option value="" disabled selected>-- กรุณาเลือก --</option>
@@ -324,8 +325,14 @@
         <span id="rStat" class="badge fs-6 p-2 px-4 rounded-pill"></span>
       </div>
       <div id="rRemBox" class="alert alert-danger" style="display:none;"><b>หมายเหตุ:</b> <span id="rRem"></span></div>
+      <div id="editSelfWrap" class="mb-3" style="display:none;">
+        <button class="btn btn-outline-primary rounded-pill" onclick="openSelfEdit()"><i class="bi bi-pencil-square me-1"></i>แก้ไขข้อมูลใบสมัคร</button>
+        <div class="small text-muted mt-1">แก้ไขได้จนกว่าเจ้าหน้าที่จะอนุมัติ (ต้องยืนยันตัวตนด้วยวันเกิด)</div>
+      </div>
+      <div id="freeNotice" class="alert alert-info" style="display:none;"><i class="bi bi-info-circle me-1"></i>ระดับชั้นนี้ไม่มีค่าสมัคร ไม่ต้องชำระเงิน/ส่งสลิป — เจ้าหน้าที่กำลังตรวจสอบข้อมูลของท่าน</div>
       <div id="slipUploadSection" class="card border-warning bg-warning-subtle p-3 mb-3 text-center" style="display:none;">
-        <h6 class="fw-bold text-warning-emphasis">กรุณาแนบสลิปชำระเงิน</h6>
+        <h6 class="fw-bold text-warning-emphasis" id="slipTitle">กรุณาแนบสลิปชำระเงิน</h6>
+        <div id="payInfo" class="text-start bg-white rounded-3 border p-3 mb-3"></div>
         <input type="file" id="fSlipNew" class="form-control mb-2" accept="image/*" onchange="pv(this, 'pSlipNew')">
         <img id="pSlipNew" class="preview-img">
         <button class="btn btn-warning w-100 fw-bold rounded-pill" onclick="submitNewSlip()">ยืนยันการส่งสลิป</button>
@@ -364,6 +371,7 @@
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-rounds" onclick="loadRoundsAdmin()"><i class="bi bi-calendar-event me-1"></i>รอบรับสมัคร</button></li>
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-news" onclick="loadNewsAdmin()"><i class="bi bi-megaphone me-1"></i>ข่าวประกาศ</button></li>
           <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-inst" onclick="loadInstAdmin()"><i class="bi bi-building me-1"></i>ข้อมูลสถาบัน</button></li>
+          <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#ad-tab-pay" onclick="loadPayAdmin()"><i class="bi bi-wallet2 me-1"></i>การชำระเงิน</button></li>
         </ul>
         <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="logoutAdmin()"><i class="bi bi-box-arrow-right me-1"></i> ออกจากระบบ</button>
       </div>
@@ -469,12 +477,17 @@
           <div class="alert alert-info small">ข้อมูลที่แก้ไขที่นี่จะแสดงบนหัวใบสมัคร A4 ทันที (ใบสมัครระดับ ปวช. ใช้ชุด "วิทยาลัย" นอกนั้นใช้ชุด "โรงเรียน")</div>
           <div class="row g-3" id="instBody"></div>
         </div>
+
+        <!-- การชำระเงิน (ชีท Bank) -->
+        <div class="tab-pane fade" id="ad-tab-pay">
+          <div id="payBody"></div>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ===== EDIT / DETAIL MODAL ===== -->
+<!-- ===== EDIT / DETAIL MODAL (เจ้าหน้าที่) ===== -->
 <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content" style="border-radius: 20px;">
@@ -486,6 +499,24 @@
       <div class="modal-footer border-0">
         <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">ยกเลิก</button>
         <button type="button" class="btn btn-primary rounded-pill px-4" onclick="saveEdit()">บันทึกการแก้ไข</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STUDENT SELF-EDIT MODAL (นักเรียนแก้ไขข้อมูลเอง) ===== -->
+<div class="modal fade" id="selfEditModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius: 20px;">
+      <div class="modal-header border-0">
+        <div><h5 class="modal-title fw-bold text-primary">แก้ไขข้อมูลใบสมัคร</h5>
+          <small class="text-muted">ระดับชั้นและรูปถ่ายแก้ไขเองไม่ได้ หากต้องการเปลี่ยนกรุณาติดต่อเจ้าหน้าที่</small></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-0"><div id="selfEditBody"></div></div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="saveSelfEdit()">บันทึกการแก้ไข</button>
       </div>
     </div>
   </div>
@@ -704,7 +735,7 @@ ensureJQL(ok => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  loadLevels(); loadConfig(); loadBanners(); loadRounds(); loadNews(); route();
+  loadLevels(); loadConfig(); loadBanners(); loadRounds(); loadNews(); loadPayment(); route();
 });
 
 async function loadLevels() {
@@ -728,6 +759,51 @@ async function loadBanners() {
   $('#carousel-items').html(r.banners.map((b, i) =>
     `<div class="carousel-item ${i === 0 ? 'active' : ''}"><a href="${esc(safeUrl(b.linkUrl))}" target="_blank" rel="noopener"><img src="${esc(b.imageUrl)}" class="d-block w-100 banner-img"></a></div>`).join(''));
   $('#banner-section').show();
+}
+
+/* ================= การชำระเงิน / ค่าสมัคร (ข้อมูลจากชีท Bank) ================= */
+let PAYMENT = { bankName: '', accountName: '', accountNo: '', promptpay: '', promptpayName: '', note: '', defaultFee: 0, fees: {} };
+
+async function loadPayment() {
+  const r = await api('getPayment');
+  if (r.ok && r.payment) PAYMENT = Object.assign(PAYMENT, r.payment);
+  updateFeeNote();
+}
+// ค่าสมัครของระดับชั้น (เว้นว่าง = ใช้ค่าเริ่มต้น, 0 = ไม่มีค่าสมัคร)
+function feeFor(level) {
+  const raw = (PAYMENT.fees || {})[level];
+  const src = (raw !== undefined && String(raw).trim() !== '') ? raw : PAYMENT.defaultFee;
+  const n = Number(String(src ?? '').replace(/[,\s]/g, ''));
+  return isFinite(n) && n > 0 ? n : 0;
+}
+const fmtBaht = n => Number(n).toLocaleString('th-TH') + ' บาท';
+function updateFeeNote() {
+  const lv = $('#level').val();
+  if (!lv) return $('#levelFeeNote').html('');
+  const f = feeFor(lv);
+  $('#levelFeeNote').html(f > 0
+    ? `<span class="text-danger fw-bold"><i class="bi bi-cash-coin me-1"></i>ค่าสมัคร ${fmtBaht(f)}</span> <span class="text-muted">(ชำระและแนบสลิปหลังบันทึกใบสมัคร)</span>`
+    : '<span class="text-success fw-bold"><i class="bi bi-gift me-1"></i>ไม่มีค่าสมัคร</span> <span class="text-muted">(ไม่ต้องส่งสลิป)</span>');
+}
+function copyText(t, msg) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => Swal.fire({ toast: true, position: 'top', icon: 'success', title: msg || 'คัดลอกแล้ว', showConfirmButton: false, timer: 1500 }))
+    .catch(() => prompt('คัดลอกข้อความนี้', t));
+}
+function renderPayInfo(fee, p) {
+  p = p || PAYMENT;
+  const blocks = [`<div class="fs-5 fw-bold text-center text-danger">ยอดที่ต้องชำระ ${esc(fmtBaht(fee))}</div>`];
+  if (p.bankName || p.accountNo) blocks.push(`<div><i class="bi bi-bank me-1 text-primary"></i><b>โอนผ่านบัญชีธนาคาร</b><br>
+    ธนาคาร: ${esc(p.bankName) || '-'}<br>ชื่อบัญชี: ${esc(p.accountName) || '-'}<br>
+    เลขที่บัญชี: <b>${esc(p.accountNo) || '-'}</b>
+    ${p.accountNo ? `<button type="button" class="btn btn-sm btn-outline-secondary py-0 ms-1" onclick="copyText('${esc(p.accountNo)}','คัดลอกเลขบัญชีแล้ว')"><i class="bi bi-clipboard"></i></button>` : ''}</div>`);
+  if (p.promptpay) blocks.push(`<div><i class="bi bi-qr-code me-1 text-primary"></i><b>พร้อมเพย์</b><br>
+    หมายเลข: <b>${esc(p.promptpay)}</b>
+    <button type="button" class="btn btn-sm btn-outline-secondary py-0 ms-1" onclick="copyText('${esc(p.promptpay)}','คัดลอกหมายเลขพร้อมเพย์แล้ว')"><i class="bi bi-clipboard"></i></button>
+    ${p.promptpayName ? `<br>ชื่อบัญชี: ${esc(p.promptpayName)}` : ''}</div>`);
+  if (blocks.length === 1) blocks.push('<div class="text-muted small text-center">ยังไม่ได้กำหนดช่องทางชำระเงิน กรุณาติดต่อเจ้าหน้าที่</div>');
+  if (p.note) blocks.push(`<div class="small text-muted"><i class="bi bi-info-circle me-1"></i>${esc(p.note)}</div>`);
+  $('#payInfo').html(blocks.join('<hr class="my-2">'));
 }
 
 /* ================= OCR บัตรประชาชน ================= */
@@ -826,7 +902,7 @@ $('#regForm').on('submit', async function (e) {
     };
     const r = await api('processForm', { data });
     await Swal.fire(r.ok ? 'สำเร็จ' : 'ผิดพลาด', r.message || '', r.ok ? 'success' : 'error');
-    if (r.ok) { resetRegForm(); $('#srchId').val(id); showView('status'); }
+    if (r.ok) { resetRegForm(); $('#srchId').val(id); showView('status'); searchStatus(); }
   } catch (err) { Swal.fire('ผิดพลาด', err.message, 'error'); }
 });
 
@@ -843,7 +919,14 @@ async function searchStatus() {
   $('#resBox').show(); $('#rName').text(r.fullName);
   $('#rStat').text(r.status).removeClass().addClass('badge fs-6 p-2 px-4 rounded-pill ' + (ok ? 'bg-success' : 'bg-warning text-dark'));
   $('#rRemBox').toggle(!!r.remark); $('#rRem').text(r.remark);
-  $('#slipUploadSection').toggle(r.canUpload);
+  $('#editSelfWrap').toggle(!!r.canEdit);
+  // ค่าสมัคร = 0 → ไม่แสดงหน้าอัปโหลดสลิป แต่แสดงข้อความรอตรวจสอบแทน
+  $('#freeNotice').toggle(!ok && Number(r.fee) <= 0);
+  $('#slipUploadSection').toggle(!!r.canUpload);
+  if (r.canUpload) {
+    renderPayInfo(r.fee, r.payment);
+    $('#slipTitle').text(r.hasSlip ? 'ส่งสลิปใหม่ (กรณีต้องการเปลี่ยนสลิป)' : 'กรุณาแนบสลิปชำระเงิน');
+  }
   if (ok) { drawExamCard(r); $('#btnDl').show(); } else { $('#examCanvas').hide(); $('#btnDl').hide(); }
 }
 async function submitNewSlip() {
@@ -854,8 +937,44 @@ async function submitNewSlip() {
     const slip = await compressImage(f, 1400, 0.85);
     const r = await api('uploadSlipOnly', { idCard: $('#srchId').val().trim(), slipData: slip });
     await Swal.fire(r.ok ? 'สำเร็จ' : 'ผิดพลาด', r.message || '', r.ok ? 'success' : 'error');
-    if (r.ok) searchStatus();
+    if (r.ok) { $('#fSlipNew').val(''); $('#pSlipNew').hide(); searchStatus(); }
   } catch (e) { Swal.fire('ผิดพลาด', e.message, 'error'); }
+}
+
+/* ================= นักเรียนแก้ไขข้อมูลใบสมัครเอง ================= */
+let selfCtx = null;
+async function openSelfEdit() {
+  const id = $('#srchId').val().trim();
+  if (!id) return;
+  const v = await Swal.fire({
+    title: 'ยืนยันตัวตน',
+    html: '<div class="small text-muted mb-2">กรอกวันเกิดของนักเรียนเพื่อยืนยันตัวตนก่อนแก้ไขข้อมูล</div><input id="swBirth" type="date" class="form-control">',
+    showCancelButton: true, confirmButtonText: 'ตกลง', cancelButtonText: 'ยกเลิก',
+    preConfirm: () => { const b = document.getElementById('swBirth').value; if (!b) { Swal.showValidationMessage('กรุณาเลือกวันเกิด'); return false; } return b; }
+  });
+  if (!v.isConfirmed) return;
+  loading('กำลังโหลดข้อมูล...');
+  const r = await api('getStudentSelf', { idCard: id, birthDate: v.value });
+  Swal.close();
+  if (!r.ok) return Swal.fire('ไม่สามารถแก้ไขได้', (r.message || '').replace(/^❌ ผิดพลาด: /, ''), 'error');
+  selfCtx = { idCard: id, birthDate: v.value };
+  const d = r.record;
+  $('#selfEditBody').html(EDIT_SECTIONS.map(s => {
+    const fields = s.f.filter(f => f[0] !== 'Level');
+    return `<h6 class="fw-bold text-primary mt-3 border-bottom pb-1">${s.t}</h6><div class="row g-2">${fields.map(f => fieldHtml(f[0], f[1], f[2], d[f[0]] || '')).join('')}</div>`;
+  }).join(''));
+  new bootstrap.Modal(document.getElementById('selfEditModal')).show();
+}
+async function saveSelfEdit() {
+  if (!selfCtx) return;
+  const data = {}; $('#selfEditBody [data-key]').each(function () { data[$(this).data('key')] = $(this).val(); });
+  if (!(data['Full Name'] || '').trim()) return Swal.fire('เตือน', 'กรุณากรอกชื่อ-นามสกุล', 'warning');
+  loading('กำลังบันทึก...');
+  const r = await api('updateStudentSelf', Object.assign({ data }, selfCtx));
+  Swal.close();
+  if (r.ok) bootstrap.Modal.getInstance(document.getElementById('selfEditModal')).hide();
+  await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: r.ok ? 1800 : undefined });
+  if (r.ok) { selfCtx = null; searchStatus(); }
 }
 
 /* ================= Admin & LocalStorage Auth ================= */
@@ -1040,6 +1159,52 @@ function delLevel(row) {
     await loadLevels();
     loadLevelsAdmin();
   });
+}
+
+/* ================= Admin: การชำระเงิน (ชีท Bank) ================= */
+async function loadPayAdmin() {
+  $('#payBody').html('<div class="text-center text-muted py-4">กำลังโหลด...</div>');
+  await loadPayment();
+  const p = PAYMENT;
+  const inp = (k, label, ph, cls) => `<div class="${cls || 'col-md-6'}"><label class="form-label small fw-bold">${label}</label><input id="pay_${k}" class="form-control" value="${esc(p[k])}" placeholder="${esc(ph || '')}"></div>`;
+  $('#payBody').html(`
+    <div class="alert alert-info small mb-3">ข้อมูลนี้บันทึกลงชีท <b>Bank</b> ใน Google Sheets (แก้ไขที่ชีทโดยตรงได้เช่นกัน) • ค่าสมัคร <b>0 บาท</b> = ไม่ต้องชำระเงิน ระบบจะข้ามขั้นตอนส่งสลิปและเข้าสู่สถานะ "รอตรวจสอบ" ทันที</div>
+    <div class="card p-3 mb-3">
+      <h6 class="fw-bold text-primary mb-3"><i class="bi bi-bank me-1"></i>บัญชีธนาคาร / พร้อมเพย์</h6>
+      <div class="row g-2">
+        ${inp('bankName', 'ชื่อธนาคาร', 'เช่น ธนาคารกรุงไทย')}
+        ${inp('accountName', 'ชื่อบัญชี', 'ชื่อเจ้าของบัญชี')}
+        ${inp('accountNo', 'เลขที่บัญชี', 'เช่น 123-4-56789-0')}
+        ${inp('promptpay', 'หมายเลขพร้อมเพย์', 'เบอร์โทร/เลขบัตรประชาชน/เลขนิติบุคคล')}
+        ${inp('promptpayName', 'ชื่อบัญชีพร้อมเพย์', 'ไม่บังคับ')}
+        <div class="col-12"><label class="form-label small fw-bold">หมายเหตุ/คำแนะนำการชำระเงิน</label><input id="pay_note" class="form-control" value="${esc(p.note)}" placeholder="เช่น โอนแล้วกรุณาแนบสลิปที่เห็นเวลาชัดเจน"></div>
+      </div>
+    </div>
+    <div class="card p-3 mb-3">
+      <h6 class="fw-bold text-primary mb-3"><i class="bi bi-cash-coin me-1"></i>ค่าสมัคร (บาท)</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><label class="form-label small fw-bold">ค่าสมัครเริ่มต้น (ทุกระดับชั้น)</label><input id="pay_defaultFee" type="number" min="0" class="form-control" value="${esc(p.defaultFee)}"></div>
+      </div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr class="table-light"><th>ระดับชั้น</th><th style="width:220px">ค่าสมัครเฉพาะระดับนี้</th><th class="text-muted small fw-normal">ยอดที่ใช้จริง</th></tr></thead>
+        <tbody>${LEVELS.map(l => `<tr><td>${esc(l[1])}</td>
+          <td><input type="number" min="0" class="form-control form-control-sm pay-fee" data-level="${esc(l[0])}" value="${esc((p.fees || {})[l[0]] ?? '')}" placeholder="ใช้ค่าเริ่มต้น"></td>
+          <td class="small ${feeFor(l[0]) > 0 ? 'text-danger' : 'text-success'}">${feeFor(l[0]) > 0 ? esc(fmtBaht(feeFor(l[0]))) : 'ไม่มีค่าสมัคร'}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <small class="text-muted mt-2">เว้นว่าง = ใช้ค่าเริ่มต้น • ใส่ 0 = ระดับนี้ไม่มีค่าสมัคร • การเปลี่ยนยอดมีผลกับผู้สมัครใหม่ (ผู้สมัครเดิมใช้ยอดที่บันทึกไว้ตอนสมัคร)</small>
+    </div>
+    <button class="btn btn-primary rounded-pill px-5" onclick="savePay()"><i class="bi bi-save me-1"></i>บันทึกข้อมูลการชำระเงิน</button>`);
+}
+async function savePay() {
+  const g = k => ($('#pay_' + k).val() || '').trim();
+  const fees = {};
+  $('.pay-fee').each(function () { fees[$(this).data('level')] = ($(this).val() || '').trim(); });
+  const data = { bankName: g('bankName'), accountName: g('accountName'), accountNo: g('accountNo'), promptpay: g('promptpay'),
+    promptpayName: g('promptpayName'), note: g('note'), defaultFee: g('defaultFee'), fees };
+  loading('กำลังบันทึก...');
+  const r = await adApi('savePayment', { data });
+  await Swal.fire({ title: r.ok ? 'สำเร็จ' : 'ผิดพลาด', text: r.message, icon: r.ok ? 'success' : 'error', timer: r.ok ? 1500 : undefined });
+  if (r.ok) loadPayAdmin();
 }
 
 /* ================= ใบสมัคร A4: เปิดในแท็บใหม่ผ่านลิงก์ /form/<รหัส> ================= */
@@ -1611,7 +1776,7 @@ async function openEdit(idx) {
   if (!r.ok) return Swal.fire('ผิดพลาด', r.message || '', 'error');
   const d = r.record;
   $('#editRowIndex').val(idx);
-  $('#editSub').text(`เลขบัตร ${d['ID Card']} | เลขที่สอบ ${d['Exam ID'] || '-'} | รอบ ${d['Round'] || '-'} | สมัครเมื่อ ${d['Timestamp']}`);
+  $('#editSub').text(`เลขบัตร ${d['ID Card']} | เลขที่สอบ ${d['Exam ID'] || '-'} | รอบ ${d['Round'] || '-'} | ค่าสมัคร ${d['Fee'] !== '' && d['Fee'] != null ? d['Fee'] + ' บาท' : '-'} | สมัครเมื่อ ${d['Timestamp']}`);
   $('#editBody').html(EDIT_SECTIONS.map(s => `<h6 class="fw-bold text-primary mt-3 border-bottom pb-1">${s.t}</h6><div class="row g-2">${s.f.map(f => fieldHtml(f[0], f[1], f[2], d[f[0]] || '')).join('')}</div>`).join(''));
   new bootstrap.Modal(document.getElementById('editModal')).show();
 }
@@ -1767,6 +1932,7 @@ function applyRoundsToForm() {
   }
   $('#level').html('<option value="" disabled selected>-- เลือกแผนก/ระดับชั้น --</option>' + LEVELS.filter(l => allowed.includes(l[0])).map(l => `<option value="${esc(l[0])}">${esc(l[1])}</option>`).join(''));
   if (allowed.includes(cur)) $('#level').val(cur);
+  updateFeeNote();
   $('#regClosedNotice').toggle(closed).text(msg);
   $('#regSubmit').prop('disabled', closed);
 }
@@ -1903,6 +2069,7 @@ function resetRegForm() {
   lastPST = 'other';
   $('#source_other,#rec_name,#parentsMaritalOther,#chronicDetailWrap').hide();
   $('#regForm .is-invalid').removeClass('is-invalid');
+  updateFeeNote();
 }
 function restoreDraft() {
   if (location.pathname.indexOf('/form/') !== -1) return;   // หน้าใบสมัครที่เปิดจากลิงก์ ไม่ต้องกู้คืนร่าง
