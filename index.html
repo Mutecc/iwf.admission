@@ -1168,7 +1168,7 @@ async function loadPayAdmin() {
   const p = PAYMENT;
   const inp = (k, label, ph, cls) => `<div class="${cls || 'col-md-6'}"><label class="form-label small fw-bold">${label}</label><input id="pay_${k}" class="form-control" value="${esc(p[k])}" placeholder="${esc(ph || '')}"></div>`;
   $('#payBody').html(`
-    <div class="alert alert-info small mb-3">ข้อมูลนี้บันทึกลงชีท <b>Bank</b> ใน Google Sheets (แก้ไขที่ชีทโดยตรงได้เช่นกัน) • ค่าสมัคร <b>0 บาท</b> = ไม่ต้องชำระเงิน ระบบจะข้ามขั้นตอนส่งสลิปและเข้าสู่สถานะ "รอตรวจสอบ" ทันที</div>
+    <div class="alert alert-info small mb-3"> • ค่าสมัคร <b>0 บาท</b> = ไม่ต้องชำระเงิน ระบบจะข้ามขั้นตอนส่งสลิปและเข้าสู่สถานะ "รอตรวจสอบ" ทันที</div>
     <div class="card p-3 mb-3">
       <h6 class="fw-bold text-primary mb-3"><i class="bi bi-bank me-1"></i>บัญชีธนาคาร / พร้อมเพย์</h6>
       <div class="row g-2">
