@@ -68,25 +68,35 @@
     body.form-mode { background: #cbd5e1; }
     body.form-mode .navbar, body.form-mode .site-footer { display: none !important; }
     body.form-mode #view-form { padding: 0 0 30px; animation: none; }
+    body.form-mode #view-form > .container { max-width: none; padding-left: 8px; padding-right: 8px; }
     .form-toolbar { position: sticky; top: 0; z-index: 20; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.12); padding: 10px 0; margin-bottom: 20px; }
     #formArea .print-page { box-shadow: 0 6px 24px rgba(0,0,0,.18); margin-bottom: 24px; }
 
-    /* ================= A4 Print Form Styles ================= */
-    .print-page { width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000; font-size: 13px; line-height: 1.3; padding: 9mm 11mm; box-sizing: border-box; }
-    .print-header-table { width: 100%; margin-bottom: 4px; }
+    /* ================= A4 Print Form Styles (กว้าง 210mm พอดีกระดาษ A4) ================= */
+    .print-page {
+      /* ธีมเริ่มต้น = สีเขียว (โรงเรียน) */
+      --pf: #16a34a; --pf-dark: #047857; --pf-soft: #dcfce7; --pf-softer: #f0fdf4;
+      width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #000;
+      font-size: 12.5px; line-height: 1.3; padding: 10mm 12mm; box-sizing: border-box; overflow-wrap: anywhere;
+    }
+    /* ธีมน้ำตาลอิฐ (วิทยาลัย / ปวช.) */
+    .print-page.theme-brick { --pf: #9c3d2a; --pf-dark: #7a2e1d; --pf-soft: #f4e1da; --pf-softer: #fbf1ed; }
+    .pf-badge { background: var(--pf); color: #fff; }
+    .print-header-table { width: 100%; margin-bottom: 4px; table-layout: fixed; }
     .print-title { font-size: 19px; font-weight: 700; text-align: center; margin-bottom: 2px; }
     .print-subtitle { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 1px; }
-    .print-address { font-size: 12.5px; text-align: center; }
-    .print-eng { font-size: 16px; font-weight: 800; text-align: center; color: #047857; letter-spacing: 0.5px; }
-    .green-banner { background: #dcfce7; border: 1.5px solid #16a34a; border-radius: 10px; padding: 5px 10px; margin: 6px 0; font-size: 13px; font-weight: 600; }
-    .section-head { background: #f1f5f9; border-left: 5px solid #16a34a; padding: 3px 8px; font-weight: 700; font-size: 14px; margin: 5px 0 4px 0; border-radius: 3px; }
-    .field-dot { border-bottom: 1px dotted #333; padding: 0 4px; font-weight: 600; display: inline-block; min-width: 50px; }
+    .print-address { font-size: 12px; text-align: center; }
+    .print-eng { font-size: 14px; font-weight: 800; text-align: center; color: var(--pf-dark); letter-spacing: 0.3px; }
+    .green-banner { background: var(--pf-soft); border: 1.5px solid var(--pf); border-radius: 10px; padding: 5px 10px; margin: 6px 0; font-size: 12.5px; font-weight: 600; }
+    .section-head { background: #f1f5f9; border-left: 5px solid var(--pf); padding: 3px 8px; font-weight: 700; font-size: 14px; margin: 5px 0 4px 0; border-radius: 3px; }
+    .field-dot { border-bottom: 1px dotted #333; padding: 0 4px; font-weight: 600; display: inline-block; min-width: 50px; max-width: 100%; vertical-align: bottom; }
+    .field-wide { border-bottom: 1px dotted #333; padding: 0 4px; font-weight: 600; display: inline; }
     .dot-line { border-bottom: 1px dotted #333; flex-grow: 1; min-height: 18px; margin: 0 4px; }
     .check-box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #333; border-radius: 50%; vertical-align: middle; margin-right: 4px; }
     .student-photo-box { width: 105px; height: 135px; border: 1.5px solid #000; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; background: #f8fafc; }
     .student-photo-box img { width: 100%; height: 100%; object-fit: cover; }
-    .official-box { border: 1.5px solid #16a34a; border-radius: 8px; padding: 6px 10px; background: #f0fdf4; font-size: 12px; }
-    .behavior-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .official-box { border: 1.5px solid var(--pf); border-radius: 8px; padding: 6px 10px; background: var(--pf-softer); font-size: 12px; }
+    .behavior-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
     .behavior-table th, .behavior-table td { border: 1px solid #333; padding: 6px 8px; font-size: 12px; }
     .pg-row { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 2px 0; }
     .person-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1px 14px; margin-top: 3px; }
@@ -98,9 +108,11 @@
       .no-print, .navbar, .site-footer, .modal, .modal-backdrop, .swal2-container { display: none !important; }
       .view-container:not(#view-form) { display: none !important; }
       #view-form { padding: 0 !important; animation: none !important; }
-      #formArea .print-page { margin: 0 !important; box-shadow: none !important; min-height: 0 !important; padding: 0 !important; max-width: none !important; }
+      body.form-mode #view-form > .container, #view-form .container { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      #formArea { zoom: 1 !important; }
+      #formArea .print-page { width: 210mm !important; margin: 0 !important; box-shadow: none !important; min-height: 0 !important; padding: 10mm 12mm !important; max-width: none !important; }
       .page-break { page-break-after: always; break-after: page; }
-      @page { size: A4 portrait; margin: 9mm 11mm; }
+      @page { size: A4 portrait; margin: 0; }
     }
   </style>
 </head>
@@ -1099,20 +1111,53 @@ async function openForm(token) {
   $('#formArea').html(buildFormHtml(d));
   $('#formTools').show();
   $('#formShareBtn').toggle(!!navigator.share);
+  fitFormToScreen();
 }
 function shareThisForm() {
   if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(() => {});
 }
 
+/* ---- ย่อใบสมัครให้พอดีหน้าจอ (มือถือ/จอแคบ) โดยคงความกว้างจริง A4 = 210mm ไว้ ---- */
+function fitFormToScreen() {
+  const area = document.getElementById('formArea');
+  if (!area || !document.body.classList.contains('form-mode')) return;
+  const A4_PX = 210 * 96 / 25.4;                                   // ≈ 793.7px
+  const avail = document.documentElement.clientWidth - 16;
+  area.style.zoom = avail < A4_PX ? String(Math.max(0.3, avail / A4_PX)) : '';
+}
+window.addEventListener('resize', fitFormToScreen);
+
+/* ---- ข้อมูลสถาบันบนหัวใบสมัคร (แก้ไขข้อมูลที่นี่) ---- */
+const FORM_INST = {
+  school: {                                   // โรงเรียน (อนุบาล – ม.ปลาย) : ธีมสีเขียว
+    word: 'โรงเรียน', theme: '',
+    name: 'โรงเรียนอิสลามวิทยามูลนิธิ',
+    eng: 'ISLAM WITTAYA FOUNDATION SCHOOL',
+    addr: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210',
+    web: 'fb.me/iwf.ac.th', tel: '074-894-168'
+  },
+  college: {                                  // วิทยาลัย (ปวช.) : ธีมสีน้ำตาลอิฐ
+    word: 'วิทยาลัย', theme: 'theme-brick',
+    name: 'วิทยาลัยเทคโนโลยีพณิชยการมูฮำมาดีย์',
+    eng: 'MUHAMMADIYAH COMMERCIAL TECHNOLOGY COLLEGE (MUTEC)',   // ** ตรวจสอบ/แก้ไขชื่ออังกฤษให้ตรงกับทางการ **
+    addr: '57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210',     // ** ตรวจสอบ/แก้ไขที่อยู่วิทยาลัย **
+    web: 'fb.me/iwf.ac.th', tel: '074-894-168'                   // ** ตรวจสอบ/แก้ไขช่องทางติดต่อวิทยาลัย **
+  }
+};
+// ระดับ ปวช./ปวส. (หรือรหัส MUTEC) ใช้ใบสมัครของวิทยาลัย
+const isCollegeLevel = lv => /ปวช|ปวส|MUTEC/i.test(String(lv || ''));
+
 function buildFormHtml(d) {
+  const I = isCollegeLevel(d['Level']) ? FORM_INST.college : FORM_INST.school;
+  const W = I.word;                           // คำว่า "โรงเรียน" หรือ "วิทยาลัย"
   const b = parseThaiDateParts(d['Birth Date']);
   const age = calculateAge(d['Birth Date']);
   const photoTag = d['Photo Link'] ? `<img src="${esc(safeUrl(d['Photo Link']))}" alt="">` : '<span class="text-muted small">รูปถ่าย<br>1.5 - 2 นิ้ว</span>';
 
-  // หน้า 1 (ด้านหน้า) + หน้า 2 (ด้านหลัง) ตามรูปแบบทางการใน PDF
+  // หน้า 1 (ด้านหน้า) + หน้า 2 (ด้านหลัง)
   return `
     <!-- ========== ด้านหน้า (Page 1) ========== -->
-    <div class="print-page page-break">
+    <div class="print-page page-break ${I.theme}">
       <table class="print-header-table">
         <tr>
           <td style="width: 28%; vertical-align: top;">
@@ -1123,11 +1168,11 @@ function buildFormHtml(d) {
             </div>
           </td>
           <td style="width: 44%; text-align: center; vertical-align: top;">
-            <div style="font-size: 32px; color: #16a34a;"><i class="bi bi-mortarboard-fill"></i></div>
+            <div style="font-size: 32px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>
             <div class="print-title">ใบสมัครนักเรียน</div>
-            <div class="print-subtitle">โรงเรียนอิสลามวิทยามูลนิธิ</div>
-            <div class="print-address">57/2 ม.3 ต.จะแหน อ.สะบ้าย้อย จ.สงขลา ปณ. 90210</div>
-            <div class="print-eng">ISLAM WITTAYA FOUNDATION SCHOOL</div>
+            <div class="print-subtitle">${esc(I.name)}</div>
+            <div class="print-address">${esc(I.addr)}</div>
+            <div class="print-eng">${esc(I.eng)}</div>
           </td>
           <td style="width: 28%; text-align: right; vertical-align: top;">
             <div class="student-photo-box ms-auto">${photoTag}</div>
@@ -1142,7 +1187,7 @@ function buildFormHtml(d) {
           ${d['Recommender'] && d['Recommender'] !== 'ไม่มี' ? `<br><small>ผู้แนะนำ: <span class="field-dot">${esc(d['Recommender'])}</span></small>` : ''}
         </div>
         <div class="text-end">
-          <div>สมัครรอบ : <span class="badge bg-success">${esc(d['Round'] || 'รอบปกติ')}</span></div>
+          <div>สมัครรอบ : <span class="badge pf-badge">${esc(d['Round'] || 'รอบปกติ')}</span></div>
           <div>ระดับชั้น : <span class="field-dot text-dark">${esc(d['Level'] || '-')}</span></div>
         </div>
       </div>
@@ -1161,7 +1206,7 @@ function buildFormHtml(d) {
           <div>อายุ <span class="field-dot">${esc(age || '-')}</span> ปี</div>
         </div>
         <div class="pg-row">
-          <div style="flex-basis:100%;">ที่อยู่ตามทะเบียนบ้าน: <span class="field-dot" style="min-width: 90%;">${esc(d['Address'] || '-')}</span></div>
+          <div style="flex-basis:100%;">ที่อยู่ตามทะเบียนบ้าน: <span class="field-wide">${esc(d['Address'] || '-')}</span></div>
           <div>โทร <span class="field-dot">${esc(d['Phone'] || '-')}</span></div>
         </div>
         <div class="person-grid">
@@ -1209,8 +1254,8 @@ function buildFormHtml(d) {
         <div class="col-7">
           <div class="border rounded p-2 text-center" style="font-size:12px;">
             <div class="text-start">
-              ข้าพเจ้าขอรับรองว่าข้อความในใบสมัครนี้เป็นความจริงทุกประการ และข้าพเจ้ายินยอมปฏิบัติตามระเบียบข้อบังคับของโรงเรียนทุกประการ 
-              หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทางโรงเรียนถอนสภาพจากการเป็นนักเรียน ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จากโรงเรียนทั้งสิ้น
+              ข้าพเจ้าขอรับรองว่าข้อความในใบสมัครนี้เป็นความจริงทุกประการ และข้าพเจ้ายินยอมปฏิบัติตามระเบียบข้อบังคับของ${W}ทุกประการ 
+              หากข้าพเจ้าปฏิบัติผิดวินัย ข้าพเจ้ายินยอมให้ทาง${W}ถอนสภาพจากการเป็นนักเรียน ข้าพเจ้าขอสัญญาว่าจะไม่เรียกร้องค่าเสียหายใดๆ จาก${W}ทั้งสิ้น
             </div>
             <div class="mt-3">
               ลงชื่อ ................................................................ ผู้สมัคร<br>
@@ -1223,37 +1268,37 @@ function buildFormHtml(d) {
 
       <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top text-muted small">
         <div><b>ด้านหน้า</b></div>
-        <div><i class="bi bi-globe me-1"></i>fb.me/iwf.ac.th</div>
-        <div><i class="bi bi-telephone me-1"></i>074-894-168</div>
+        <div><i class="bi bi-globe me-1"></i>${esc(I.web)}</div>
+        <div><i class="bi bi-telephone me-1"></i>${esc(I.tel)}</div>
       </div>
     </div>
 
     <!-- ========== ด้านหลัง (Page 2) ========== -->
-    <div class="print-page">
+    <div class="print-page ${I.theme}">
       <div class="text-center my-2">
-        <div style="font-size: 28px; color: #16a34a;"><i class="bi bi-mortarboard-fill"></i></div>
-        <div class="print-title" style="background:#dcfce7; display:inline-block; padding: 4px 25px; border-radius: 20px; border: 1px solid #16a34a;">
+        <div style="font-size: 28px; color: var(--pf);"><i class="bi bi-mortarboard-fill"></i></div>
+        <div class="print-title" style="background: var(--pf-soft); display:inline-block; padding: 4px 25px; border-radius: 20px; border: 1px solid var(--pf);">
           ใบมอบตัว (สำหรับผู้ปกครอง)
         </div>
       </div>
 
-      <div style="font-size: 13.5px; line-height: 1.6; margin-top: 15px;">
+      <div style="font-size: 13px; line-height: 1.6; margin-top: 15px;">
         <div>ข้าพเจ้า (นาย/นาง/นางสาว) <span class="field-dot" style="min-width:200px;">${esc(d['Guardian Name'] || '...................................................')}</span>
         เลขบัตรประจำตัวประชาชน <span class="field-dot" style="min-width:150px;">${esc(d['Guardian ID Card'] || '..........................................')}</span>
         อาชีพ <span class="field-dot">${esc(d['Guardian Occupation'] || '..............................')}</span></div>
-        <div>ที่อยู่ <span class="field-dot" style="min-width:80%;">${esc(d['Guardian Address'] || d['Address'] || '........................................................................................................................................')}</span></div>
+        <div>ที่อยู่ <span class="field-wide">${esc(d['Guardian Address'] || d['Address'] || '........................................................................................................................................')}</span></div>
         <div>เบอร์โทรศัพท์ <span class="field-dot" style="min-width:160px;">${esc(d['Guardian Phone'] || '...........................................')}</span></div>
         <div class="mt-1">ข้าพเจ้าในฐานะผู้ปกครองของ (เด็กชาย/เด็กหญิง/นาย/นางสาว) <span class="field-dot fw-bold" style="min-width:200px;">${esc(d['Full Name'])}</span>
-        ซึ่งเกี่ยวข้องเป็น <span class="field-dot">${esc(d['Guardian Relation'] || 'ผู้ปกครอง')}</span> ให้สัญญาต่อโรงเรียนดังนี้ :</div>
+        ซึ่งเกี่ยวข้องเป็น <span class="field-dot">${esc(d['Guardian Relation'] || 'ผู้ปกครอง')}</span> ให้สัญญาต่อ${W}ดังนี้ :</div>
 
         <ol style="padding-left: 20px; margin-top: 8px;">
-          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนคัดชื่อบุตรของข้าพเจ้าออกจากโรงเรียน เมื่อบุตรของข้าพเจ้าประพฤติปฏิบัติผิดระเบียบของโรงเรียนอย่างร้ายแรง</li>
-          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนทำโทษเมื่อปรากฏว่าบุตรของข้าพเจ้าได้ประพฤติผิดระเบียบของโรงเรียน</li>
+          <li>ข้าพเจ้ายินยอมให้ทาง${W}คัดชื่อบุตรของข้าพเจ้าออกจาก${W} เมื่อบุตรของข้าพเจ้าประพฤติปฏิบัติผิดระเบียบของ${W}อย่างร้ายแรง</li>
+          <li>ข้าพเจ้ายินยอมให้ทาง${W}ทำโทษเมื่อปรากฏว่าบุตรของข้าพเจ้าได้ประพฤติผิดระเบียบของ${W}</li>
           <li>ข้าพเจ้าจะตักเตือนบุตรของข้าพเจ้าให้มีความขยันหมั่นเพียรในการเรียนตลอดจนการปฏิบัติตนให้อยู่ในระเบียบวินัยและศีลธรรมอันดีงาม</li>
-          <li>ข้าพเจ้าจะส่งเสริมให้บุตรของข้าพเจ้าเล่าเรียนจนจบชั้นสูงสุดของโรงเรียน</li>
-          <li>ข้าพเจ้ายินยอมให้ทางโรงเรียนนำไปศึกษาหรือทัศนศึกษานอกสถานที่ได้</li>
-          <li>ข้าพเจ้ายินยอมมาพบเมื่อทางโรงเรียนเรียกให้มาพบ</li>
-          <li>ข้าพเจ้าขอมอบบุตรของข้าพเจ้าให้เป็นนักเรียนโรงเรียนนี้ตั้งแต่นี้เป็นต้นไป</li>
+          <li>ข้าพเจ้าจะส่งเสริมให้บุตรของข้าพเจ้าเล่าเรียนจนจบชั้นสูงสุดของ${W}</li>
+          <li>ข้าพเจ้ายินยอมให้ทาง${W}นำไปศึกษาหรือทัศนศึกษานอกสถานที่ได้</li>
+          <li>ข้าพเจ้ายินยอมมาพบเมื่อทาง${W}เรียกให้มาพบ</li>
+          <li>ข้าพเจ้าขอมอบบุตรของข้าพเจ้าให้เป็นนักเรียน${W}นี้ตั้งแต่นี้เป็นต้นไป</li>
         </ol>
 
         <div class="mt-2">
@@ -1267,7 +1312,7 @@ function buildFormHtml(d) {
         </div>
         <div style="clear: both;"></div>
 
-        <div class="section-head mt-3 text-danger"><i class="bi bi-pencil-square me-1"></i>บันทึกความประพฤติ</div>
+        <div class="section-head mt-3" style="color: var(--pf-dark);"><i class="bi bi-pencil-square me-1"></i>บันทึกความประพฤติ</div>
         <table class="behavior-table">
           <thead>
             <tr style="background:#f8fafc; text-align:center;">
